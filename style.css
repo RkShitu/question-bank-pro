@@ -738,3 +738,161 @@ th { background: #f8fafc; font-weight: 700; color: #1e293b; }
   color: #fff;
   border-color: #1d4ed8;
 }
+
+
+/* === CUSTOM FEATURES: COMPACT SETUP GRID, SERIAL BOLD, CQ/MCQ MARKS, ANSWER SHEET & SAFE TRANSLATION === */
+#pop-qsetup .formgrid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 10px;
+  align-items: end;
+}
+#pop-qsetup .formgroup {
+  margin-bottom: 0;
+}
+@media (max-width: 960px) {
+  #pop-qsetup .formgrid4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.paper-format-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+.fmt-chip-btn {
+  padding: 5px 11px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.fmt-chip-btn:hover {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+.toggle-badge-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+}
+.toggle-badge-label input {
+  width: auto;
+  margin: 0;
+}
+.answer-toggle-btn.active {
+  background: #15803d !important;
+  color: #ffffff !important;
+  border-color: #15803d !important;
+}
+
+/* CQ & MCQ marks visibility toggles */
+.paperpreview.hide-cq-marks .cq-mark-tag,
+.paperpreview.hide-cq-marks [data-mark-kind="cq"] {
+  display: none !important;
+}
+.paperpreview.hide-mcq-marks .mcq-mark-tag,
+.paperpreview.hide-mcq-marks [data-mark-kind="mcq"] {
+  display: none !important;
+}
+
+/* Serial bold toggle */
+.paperpreview.bold-serials .q-serial-num {
+  font-weight: 700 !important;
+}
+.paperpreview.normal-serials .q-serial-num {
+  font-weight: 400 !important;
+}
+
+/* Highlight correct option when Answer Sheet is active */
+.paperpreview.show-answer-sheet .mcq-opt-cell.is-correct-opt {
+  background-color: #dcfce7 !important;
+  border: 1px solid #16a34a !important;
+  color: #14532d !important;
+  font-weight: 700 !important;
+  border-radius: 5px;
+  padding: 1px 6px;
+}
+
+/* Horizontal Answer Sheet Table below Preview */
+.horizontal-answer-sheet {
+  display: flex;
+  align-items: stretch;
+  border: 1.5px solid #0f172a;
+  margin-top: 14px;
+  background: #ffffff;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.horizontal-answer-sheet.hidden {
+  display: none !important;
+}
+.has-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-right: 1.5px solid #0f172a;
+  background: #f1f5f9;
+  white-space: nowrap;
+}
+.has-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  width: 100%;
+}
+.has-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 6px;
+  border-right: 1px solid #0f172a;
+  border-bottom: 1px solid #0f172a;
+  font-size: 12.5px;
+}
+.has-opt-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border: 1px solid #15803d;
+  border-radius: 50%;
+  background-color: #dcfce7;
+  color: #14532d;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+/* Safe BN <-> EN alignment & Times New Roman support */
+.paperpreview.lang-en {
+  font-family: 'Times New Roman', serif !important;
+  line-height: 1.42;
+}
+@media print {
+  .paper-format-bar {
+    display: none !important;
+  }
+}
