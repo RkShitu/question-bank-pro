@@ -4,7 +4,7 @@ const DEFAULT_API_URL =
   "https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec";
 
 const S = {
-  api: localStorage.getItem("qbp_api") || DEFAULT_API_URL,
+  api: (localStorage.getItem("qbp_api") || DEFAULT_API_URL).trim(),
   lang: localStorage.getItem("qbp_lang") || "bn",
   classes: [], subjects: [], chapters: [], topics: [],
   questions: [], boards: [], sources: [], papers: [], uploadLogs: [],
@@ -55,14 +55,20 @@ function renderMath(el = document.body) {
   }
 }
 
-function callJsonp(action, data = {}, timeoutMs = 45000) {
+function callJsonp(action, data = {}, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
+    const cleanUrl = String(S.api || "").trim();
+    if (!cleanUrl || !cleanUrl.includes("/exec")) {
+      return reject(new Error("সঠিক Google Apps Script (/exec) URL দিন।"));
+    }
+
     const cb = "qbp_" + Date.now() + "_" + Math.floor(Math.random() * 999999);
     const script = document.createElement("script");
     const payload = encodeURIComponent(JSON.stringify({ action, ...data }));
+
     const timer = setTimeout(() => {
       clean();
-      reject(new Error("API timeout। Apps Script deployment access 'Anyone' আছে কি না পরীক্ষা করুন।"));
+      reject(new Error("API timeout। Apps Script-এ 'Who has access: Anyone' ও New version Deploy আছে কি না দেখুন।"));
     }, timeoutMs);
 
     function clean() {
@@ -73,16 +79,76 @@ function callJsonp(action, data = {}, timeoutMs = 45000) {
 
     window[cb] = r => {
       clean();
-      r && (r.ok || r.success) ? resolve(r) : reject(new Error(r?.error || r?.message || "API error"));
+      if (r && (r.ok === true || r.success === true)) resolve(r);
+      else reject(new Error(r?.error || r?.message || "Apps Script থেকে ত্রুটি এসেছে।"));
     };
+
     script.onerror = () => {
       clean();
-      reject(new Error("Apps Script API-তে সংযোগ করা যায়নি।"));
+      reject(new Error("Apps Script API-তে সংযোগ করা যায়নি। লিংক ও Access ('Anyone') পরীক্ষা করুন।"));
     };
-    script.src = S.api + (S.api.includes("?") ? "&" : "?") + "payload=" + payload + "&callback=" + cb;
+
+    const sep = cleanUrl.includes("?") ? "&" : "?";
+    script.src = `${cleanUrl}${sep}payload=${payload}&callback=${cb}&_t=${Date.now()}`;
     document.body.appendChild(script);
   });
 }
+
+async function api(action, data = {}, opts = {}) {
+  const showLoader = opts.showLoader !== false;
+  const timeoutMs = opts.timeoutMs || 60000;
+  if (showLoader) setLoading(true);
+
+  try {
+    if (!S.api) {
+      throw new Error("Settings থেকে Google Apps Script /exec URL যুক্ত করুন।");
+    }
+
+    if (action === "bootstrap" || opts.forceJsonp === true) {
+      return await callJsonp(action, data, timeoutMs);
+    }
+
+    const bodyObj = { action, ...data };
+    const serialized = JSON.stringify(bodyObj);
+    const usePost = opts.forcePost === true || action === "bulkImport" || action === "restoreDatabase" || serialized.length > 1400;
+
+    if (usePost && typeof fetch === "function") {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(S.api, {
+          method: "POST",
+          redirect: "follow",
+          signal: controller.signal,
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: serialized
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`সার্ভার ত্রুটি (${res.status})`);
+        const txt = await res.text();
+        const json = txt ? JSON.parse(txt) : {};
+        if (!(json.ok || json.success)) {
+          throw new Error(json.error || json.message || "API error");
+        }
+        return json;
+      } catch (err) {
+        clearTimeout(timer);
+        if (err.name === "AbortError") {
+          throw new Error("API timeout। বড় ব্যাচের ক্ষেত্রে রিকোয়েস্ট সময় পার করেছে।");
+        }
+        if (serialized.length <= 1400) {
+          return await callJsonp(action, data, timeoutMs);
+        }
+        throw new Error(err.message || "Apps Script API-তে সংযোগ করা যায়নি।");
+      }
+    }
+
+    return await callJsonp(action, data, timeoutMs);
+  } finally {
+    if (showLoader) setLoading(false);
+  }
+}
+
 
 async function api(action, data = {}, opts = {}) {
   const showLoader = opts.showLoader !== false;
