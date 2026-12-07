@@ -6,7 +6,7 @@
   <title>Question Bank Pro — দেশের একমাত্র ফ্রি প্রশ্ন ডেটাবেজ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.maateen.me/kalpurush/font.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
@@ -27,7 +27,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="logo">Q</div>
-      <div><b>Question Bank Pro</b><small>MODERN SAAS SUITE v4.0</small></div>
+      <div><b>Question Bank Pro</b><small>MODERN SAAS SUITE v4.1</small></div>
     </div>
 
     <div class="navlabel">পাবলিক মেনু</div>
@@ -35,19 +35,21 @@
       <button class="nav active" data-view="dashboard"><span>📊</span><span data-en="Dashboard" data-bn="হোম / ড্যাশবোর্ড">হোম / ড্যাশবোর্ড</span></button>
       <button class="nav" data-view="bank"><span>📚</span><span data-en="Question Bank" data-bn="প্রশ্ন ব্যাংক">প্রশ্ন ব্যাংক</span></button>
       <button class="nav" data-view="mocktest"><span>⏱️</span><span data-en="Model Test" data-bn="মডেল টেস্ট দিন">মডেল টেস্ট দিন</span></button>
-      <button class="nav" data-view="entry"><span>➕</span><span data-en="Add & Bulk Upload" data-bn="প্রশ্ন যুক্ত ও বাল্ক আপলোড">প্রশ্ন যুক্ত ও বাল্ক আপলোড</span></button>
       <button class="nav" data-view="paper"><span>📄</span><span data-en="Paper Generator" data-bn="প্রশ্নপত্র তৈরি">প্রশ্নপত্র তৈরি</span></button>
     </nav>
 
-    <div class="navlabel">ম্যানেজমেন্ট ও অ্যাডমিন</div>
-    <nav class="navlist">
-      <button class="nav" data-view="pending"><span>⏳</span><span>পেন্ডিং অনুমোদন (<span id="sidePendingCount">0</span>)</span></button>
-      <button class="nav" data-view="setup"><span>🗂️</span><span data-en="Academic Setup" data-bn="একাডেমিক সেটআপ">একাডেমিক সেটআপ</span></button>
-      <button class="nav" data-view="settings"><span>⚙️</span><span data-en="Settings & Backup" data-bn="সেটিংস, লগ ও ব্যাকআপ">সেটিংস, লগ ও ব্যাকআপ</span></button>
-    </nav>
+    <div id="adminMenuSection" class="hidden">
+      <div class="navlabel">অ্যাডমিন প্যানেল</div>
+      <nav class="navlist">
+        <button class="nav" data-view="entry"><span>➕</span><span data-en="Add & Bulk Upload" data-bn="প্রশ্ন যুক্ত ও বাল্ক আপলোড">প্রশ্ন যুক্ত ও বাল্ক আপলোড</span></button>
+        <button class="nav" data-view="pending"><span>⏳</span><span>পেন্ডিং অনুমোদন (<span id="sidePendingCount">0</span>)</span></button>
+        <button class="nav" data-view="setup"><span>🗂️</span><span data-en="Academic Setup" data-bn="একাডেমিক সেটআপ">একাডেমিক সেটআপ</span></button>
+        <button class="nav" data-view="settings"><span>⚙️</span><span data-en="Settings & Backup" data-bn="সেটিংস, ফন্ট ও পাসওয়ার্ড">সেটিংস, ফন্ট ও পাসওয়ার্ড</span></button>
+      </nav>
+    </div>
 
     <div class="sidebarfoot">
-      <div class="connbox">
+      <div class="connbox admin-only-ui hidden">
         <div class="conntitle">☁️ Google Sheets DB</div>
         <div id="sideStatus" class="connstate">সংযুক্ত নয়</div>
         <small id="sideCounts">০ প্রশ্ন • ০ শ্রেণি</small>
@@ -68,8 +70,8 @@
       </div>
       <div class="topactions">
         <span id="adminBadge" class="pill">🔒 Public</span>
-        <span id="status" class="pill">সংযুক্ত নয়</span>
-        <button id="refreshBtn" class="iconbtn" title="সিঙ্ক রিফ্রেশ">🔄</button>
+        <span id="status" class="pill admin-only-ui hidden">সংযুক্ত নয়</span>
+        <button id="refreshBtn" class="iconbtn admin-only-ui hidden" title="সিঙ্ক রিফ্রেশ">🔄</button>
         <button id="topAdminToggleBtn" class="secondary">🔐 অ্যাডমিন লগইন</button>
         <button id="lang" class="ghost">English</button>
       </div>
@@ -80,11 +82,11 @@
       <div class="landing-hero">
         <span class="slogan-pill">🇧🇩 দেশের একমাত্র ফ্রি প্রশ্ন ডেটাবেজ</span>
         <h1>সহজ, দ্রুত ও স্মার্ট প্রশ্ন ব্যাংক, মডেল টেস্ট ও পেপার জেনারেটর</h1>
-        <p>শিক্ষক ও শিক্ষার্থীদের জন্য সম্পূর্ণ ফ্রি প্রশ্ন ডেটাবেজ—ক্লাস ও বিষয়ভিত্তিক প্রশ্ন বানান, মডেল টেস্ট দিন এবং নতুন প্রশ্ন যুক্ত করুন।</p>
+        <p>শিক্ষক ও শিক্ষার্থীদের জন্য সম্পূর্ণ ফ্রি প্রশ্ন ডেটাবেজ—ক্লাস ও বিষয়ভিত্তিক প্রশ্নপত্র বানান, মডেল টেস্ট দিন এবং প্রশ্ন ব্যাংক ঘুরে দেখুন।</p>
         <div class="heroactions">
-          <button class="primary lg-btn" data-goto="paper">📄 প্রশ্ন বানান</button>
+          <button class="primary lg-btn" data-goto="paper">📄 প্রশ্নপত্র তৈরি করুন</button>
           <button class="success-solid lg-btn" data-goto="mocktest">⏱️ মডেল টেস্ট দিন</button>
-          <button class="light-solid lg-btn" data-goto="entry">➕ প্রশ্ন যুক্ত করুন</button>
+          <button class="light-solid lg-btn" data-goto="bank">📚 প্রশ্ন ব্যাংক দেখুন</button>
         </div>
       </div>
 
@@ -92,7 +94,7 @@
         <div class="feat-card" data-goto="bank">
           <div class="feat-icon">📚</div>
           <h3>স্মার্ট প্রশ্ন ব্যাংক</h3>
-          <p>শ্রেণি, বিষয়, অধ্যায়, বোর্ড, সাল ও কঠিনতা অনুযায়ী ফিল্টার করে টেবিল বা কার্ড ভিউতে প্রশ্ন দেখুন, এডিট করুন ও প্রশ্নপত্রে নিন।</p>
+          <p>শ্রেণি, বিষয়, অধ্যায়, বোর্ড, সাল ও কঠিনতা অনুযায়ী স্মার্ট ফিল্টার করে টেবিল বা কার্ড ভিউতে অপশনসহ প্রশ্ন দেখুন ও প্রশ্নপত্রে নিন।</p>
         </div>
         <div class="feat-card" data-goto="paper">
           <div class="feat-icon">📄</div>
@@ -104,10 +106,10 @@
           <h3>মডেল টেস্ট ও ব্যাখ্যা</h3>
           <p>নাম লিখে পরীক্ষা দিন, বড়-বোল্ড-মাঝখানের প্রশ্নের সাথে পরিচ্ছন্ন অপশন বক্সে উত্তর দিন এবং আইকনিক ব্যাখ্যা বক্সে সমাধান দেখুন।</p>
         </div>
-        <div class="feat-card" data-goto="entry">
-          <div class="feat-icon">➕</div>
-          <h3>একক ও বাল্ক প্রশ্ন যুক্তকরণ</h3>
-          <p>LaTeX ম্যাথ ও বহুপদী (i, ii, iii) এডিটরে একক প্রশ্ন বা ৬ ধরনের Excel টেমপ্লেট দিয়ে ব্যাকগ্রাউন্ডে বাল্ক প্রশ্ন যুক্ত করুন।</p>
+        <div class="feat-card" data-goto="mocktest">
+          <div class="feat-icon">🏆</div>
+          <h3>লাইভ লিডারবোর্ড</h3>
+          <p>মডেল টেস্ট শেষে নিজের স্কোর ও শতাংশ দেখুন এবং লিডারবোর্ডে সেরা ফলাফলের তালিকায় অবস্থান যাচাই করুন।</p>
         </div>
       </div>
 
@@ -262,7 +264,7 @@
       </div>
     </section>
 
-    <!-- 3. ADD & BULK UPLOAD VIEW -->
+    <!-- 3. ADMIN ONLY: ADD & BULK UPLOAD VIEW -->
     <section id="view-entry" class="view">
       <div class="card">
         <div class="cardhead">
@@ -380,13 +382,13 @@
           <div class="rowgap">
             <button id="viewTableBtn" class="ghost active">☰ টেবিল ভিউ</button>
             <button id="viewCardBtn" class="ghost">⊞ কার্ড ভিউ</button>
-            <button id="exportBtn" class="secondary">⬇ এক্সেল এক্সপোর্ট</button>
-            <button id="newQuestion" class="primary">+ নতুন প্রশ্ন</button>
+            <button id="exportBtn" class="secondary admin-only-ui hidden">⬇ এক্সেল এক্সপোর্ট</button>
+            <button id="goPaperFromBankBtn" class="primary">📄 প্রশ্নপত্র তৈরি করুন</button>
           </div>
         </div>
 
         <div class="filters-grid">
-          <input id="search" placeholder="🔍 প্রশ্ন, বোর্ড, সাল বা ট্যাগ লিখুন...">
+          <input id="search" placeholder="🔍 প্রশ্ন, অপশন, বোর্ড, সাল বা ট্যাগ লিখুন...">
           <select id="fClass"><option value="">সব শ্রেণি (Class)</option></select>
           <select id="fSubject"><option value="">সব বিষয় (Subject)</option></select>
           <select id="fChapter"><option value="">সব অধ্যায় (Chapter)</option></select>
@@ -402,6 +404,12 @@
           <input id="fYear" type="number" placeholder="সাল (Year)">
           <select id="fDifficulty"><option value="">সব কঠিনতা</option><option>Easy</option><option>Medium</option><option>Hard</option></select>
           <select id="fLanguage"><option value="">সব ভাষা</option><option>Bangla</option><option>English</option></select>
+          <select id="fSort">
+            <option value="newest">সাজান: নতুন আগে</option>
+            <option value="oldest">সাজান: পুরনো আগে</option>
+            <option value="marks_desc">নম্বর: বেশি থেকে কম</option>
+            <option value="marks_asc">নম্বর: কম থেকে বেশি</option>
+          </select>
           <label class="chk-pill"><input type="checkbox" id="fFavOnly"> ★ প্রিয় (Favourite)</label>
           <button id="resetFiltersBtn" class="ghost">রিসেট</button>
         </div>
@@ -409,11 +417,11 @@
         <div id="bulkActionBar" class="bulk-bar hidden">
           <span><b id="selectedCount">0</b> টি প্রশ্ন নির্বাচিত</span>
           <div class="rowgap">
-            <select id="bulkMoveChapter"><option value="">অধ্যায় পরিবর্তন করুন...</option></select>
-            <select id="bulkSetDiff"><option value="">মান পরিবর্তন...</option><option>Easy</option><option>Medium</option><option>Hard</option></select>
-            <button id="applyBulkEditBtn" class="secondary">প্রয়োগ করুন</button>
+            <select id="bulkMoveChapter" class="admin-only-ui hidden"><option value="">অধ্যায় পরিবর্তন করুন...</option></select>
+            <select id="bulkSetDiff" class="admin-only-ui hidden"><option value="">মান পরিবর্তন...</option><option>Easy</option><option>Medium</option><option>Hard</option></select>
+            <button id="applyBulkEditBtn" class="secondary admin-only-ui hidden">প্রয়োগ করুন</button>
             <button id="addSelectedToPaperBtn" class="primary">📄 প্রশ্নপত্রে যুক্ত করুন</button>
-            <button id="bulkDeleteBtn" class="danger-btn">🗑️ ডিলিট</button>
+            <button id="bulkDeleteBtn" class="danger-btn admin-only-ui hidden">🗑️ ডিলিট</button>
           </div>
         </div>
 
@@ -422,7 +430,7 @@
             <thead>
               <tr>
                 <th style="width:32px"><input type="checkbox" id="selectAllRows"></th>
-                <th>প্রশ্ন / উদ্দীপক</th>
+                <th>প্রশ্ন / উদ্দীপক ও অপশন</th>
                 <th>ধরন ও নম্বর</th>
                 <th>শ্রেণি • বিষয় • অধ্যায়</th>
                 <th>উৎস ও বোর্ড</th>
@@ -561,7 +569,7 @@
             <div class="rowgap">
               <button id="insertPageBreakBtn" class="ghost" title="নির্বাচিত স্থানে নতুন পেজ শুরু করুন">📄+ পেজ ব্রেক</button>
               <button id="translateAllBtn" class="ghost" title="বাংলা ও ইংরেজি অনুবাদ">🌐 BN ↔ EN অনুবাদ</button>
-              <button id="savePaper" class="secondary">💾 সংরক্ষণ</button>
+              <button id="savePaper" class="secondary admin-only-ui hidden">💾 সংরক্ষণ</button>
               <button id="downloadDocxBtn" class="primary" style="background:#1d4ed8">📝 DOCX ডাউনলোড</button>
               <button id="downloadPdfBtn" class="primary" style="background:#b91c1c">📕 PDF ডাউনলোড</button>
               <button id="printPaper" class="secondary">🖨️ প্রিন্ট</button>
@@ -629,7 +637,7 @@
       </div>
     </section>
 
-    <!-- 6. PENDING APPROVAL VIEW -->
+    <!-- 6. ADMIN ONLY: PENDING APPROVAL VIEW -->
     <section id="view-pending" class="view">
       <div class="card">
         <div class="cardhead">
@@ -642,7 +650,7 @@
       </div>
     </section>
 
-    <!-- 7. ACADEMIC SETUP VIEW (WITH ADD & EDIT) -->
+    <!-- 7. ADMIN ONLY: ACADEMIC SETUP VIEW -->
     <section id="view-setup" class="view">
       <div class="tabs">
         <button class="tab active" data-tab="classes">শ্রেণি (Classes)</button>
@@ -658,8 +666,34 @@
       </div>
     </section>
 
-    <!-- 8. SETTINGS, LOGIN LOG & BACKUP VIEW -->
+    <!-- 8. ADMIN ONLY: SETTINGS, FONT, PASSWORD, LOGIN LOG & BACKUP VIEW -->
     <section id="view-settings" class="view">
+      <div class="twocol">
+        <div class="card">
+          <h2>🔤 ওয়েবসাইটের জেনারেল ফন্ট (General Font)</h2>
+          <p class="muted">পুরো ওয়েবসাইটের সাধারণ ফন্ট পরিবর্তন করুন (স্বয়ংক্রিয়ভাবে সংরক্ষিত হবে)।</p>
+          <div class="formgroup">
+            <label>General Font Family</label>
+            <select id="generalFontSelect">
+              <option value="'Kalpurush', 'Hind Siliguri', 'Inter', sans-serif">Kalpurush + Hind Siliguri (ডিফল্ট)</option>
+              <option value="'Hind Siliguri', 'Kalpurush', sans-serif">Hind Siliguri (আধুনিক বাংলা)</option>
+              <option value="'Noto Sans Bengali', 'Kalpurush', sans-serif">Noto Sans Bengali</option>
+              <option value="'Inter', 'Kalpurush', sans-serif">Inter + Kalpurush</option>
+              <option value="'Times New Roman', 'Kalpurush', serif">Times New Roman + Kalpurush</option>
+            </select>
+          </div>
+          <button id="applyGeneralFontBtn" class="primary">✔ ফন্ট প্রয়োগ করুন</button>
+        </div>
+
+        <div class="card">
+          <h2>🔑 অ্যাডমিন পাসওয়ার্ড পরিবর্তন করুন</h2>
+          <p class="muted">নতুন অ্যাডমিন পাসওয়ার্ড সেট করুন।</p>
+          <div class="formgroup"><label>বর্তমান পাসওয়ার্ড</label><input id="curPassInput" type="password" placeholder="বর্তমান পাসওয়ার্ড..."></div>
+          <div class="formgroup"><label>নতুন পাসওয়ার্ড</label><input id="newPassInput" type="password" placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৪ অক্ষর)..."></div>
+          <button id="changePassBtn" class="primary">🔒 পাসওয়ার্ড আপডেট করুন</button>
+        </div>
+      </div>
+
       <div class="twocol">
         <div class="card">
           <h2>☁️ Google Apps Script Web App সংযোগ</h2>
@@ -726,7 +760,7 @@
       <h2>🔐 অ্যাডমিন লগইন</h2>
       <button type="button" id="closeAdminLogin" class="iconbtn">✕</button>
     </div>
-    <p class="muted">লগইন ইভেন্ট ডাটাবেজে সংরক্ষিত হবে। ডিফল্ট পাসওয়ার্ড: <b>admin123</b></p>
+    <p class="muted">লগইন ইভেন্ট ডাটাবেজে সংরক্ষিত হবে।</p>
     <div class="formgroup">
       <label>অ্যাডমিন পাসওয়ার্ড</label>
       <input id="adminPassInput" type="password" required placeholder="পাসওয়ার্ড লিখুন...">
