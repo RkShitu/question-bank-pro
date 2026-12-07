@@ -27,7 +27,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="logo">Q</div>
-      <div><b>Question Bank Pro</b><small>SMART SAAS SUITE v3.3</small></div>
+      <div><b>Question Bank Pro</b><small>SMART SAAS SUITE v3.4</small></div>
     </div>
     <div class="navlabel">প্রধান মেনু</div>
     <nav class="navlist">
@@ -135,7 +135,7 @@
         <div class="cardhead">
           <div>
             <h2>২. আলাদা বাল্ক এক্সেল আপলোড সিস্টেম (Separate Bulk Excel Upload)</h2>
-            <p>প্রতিটি ধরনের জন্য নির্ধারিত Excel Template ডাউনলোড করুন, পূরণ করুন এবং প্রিভিউ দেখে আপলোড করুন।</p>
+            <p>প্রতিটি ধরনের জন্য নির্ধারিত Excel Template ডাউনলোড করুন, পূরণ করুন এবং ব্যাকগ্রাউন্ড প্রসেসিংসহ আপলোড করুন।</p>
           </div>
         </div>
 
@@ -147,6 +147,16 @@
             <div class="tpl-btns">
               <button class="ghost" data-dl-tpl="MCQ">⬇ Template</button>
               <button class="primary" data-ul-tpl="MCQ">⬆ Upload MCQ Excel</button>
+            </div>
+          </div>
+
+          <div class="tpl-card">
+            <div class="tpl-badge poly">বহুপদী (i,ii,iii)</div>
+            <h3>Bulk Upload বহুপদী MCQ</h3>
+            <p>কলাম: Class, Subject, Chapter, Question, Statement i, Statement ii, Statement iii, Footer, Option A-D, Correct Answer, Marks, Difficulty, Board, Year</p>
+            <div class="tpl-btns">
+              <button class="ghost" data-dl-tpl="MCQ_POLY">⬇ Template</button>
+              <button class="primary" data-ul-tpl="MCQ_POLY" style="background:#0f766e">⬆ Upload বহুপদী Excel</button>
             </div>
           </div>
 
@@ -201,12 +211,8 @@
             </div>
             <div class="rowgap">
               <button id="cancelBulkBtn" class="ghost">বাতিল</button>
-              <button id="confirmBulkBtn" class="primary">✔ নিশ্চিত করে ইমপোর্ট করুন</button>
+              <button id="confirmBulkBtn" class="primary">✔ ব্যাকগ্রাউন্ডে ইমপোর্ট শুরু করুন</button>
             </div>
-          </div>
-          <div id="bulkProgressWrap" class="progress-wrap hidden">
-            <div class="progress-bar"><div id="bulkProgressFill"></div></div>
-            <small id="bulkProgressText">আপলোড হচ্ছে...</small>
           </div>
           <div id="bulkSummaryReport" class="summary-report hidden"></div>
           <div class="tablewrap" style="max-height:300px;overflow:auto">
@@ -298,7 +304,7 @@
                 <button type="button" class="mode-pill active" data-pmode="CQ_MCQ">CQ + MCQ (মিক্সড)</button>
               </div>
               <small id="paperModeHint" style="color:#475569;line-height:1.45">
-                মিক্সড মোডে পেজের প্রথম অংশে MCQ এবং পরের অংশে CQ সাজানো হবে; জায়গা বা প্রশ্ন বেশি হলে স্বয়ংক্রিয়ভাবে পরের পেজে যাবে।
+                মিক্সড মোডে পেজের প্রথম অংশে MCQ এবং পরের অংশে CQ সাজানো হবে; প্রশ্ন বেশি হলে স্বয়ংক্রিয়ভাবে পরের পেজে যাবে।
               </small>
             </div>
           </div>
@@ -323,11 +329,11 @@
           </div>
 
           <div class="wizard-step">
-            <h4 data-toggle-wiz>৩. প্রশ্ন সংখ্যা / নম্বর ও পেজ বণ্টন</h4>
+            <h4 data-toggle-wiz>৩. প্রশ্ন সংখ্যা, জ্ঞান/অনুধাবন/প্রয়োগ % ও বহুপদী হার</h4>
             <div class="wiz-body">
               <div class="formgrid2">
                 <div class="formgroup" id="mcqCountGroup">
-                  <label>MCQ সংখ্যা / নম্বর</label>
+                  <label>MCQ সংখ্যা</label>
                   <input id="pMcqTarget" type="number" min="0" value="15">
                 </div>
                 <div class="formgroup" id="cqCountGroup">
@@ -335,6 +341,33 @@
                   <input id="pCqTarget" type="number" min="0" value="4">
                 </div>
               </div>
+
+              <div class="formgrid2" id="mcqCognitiveBox">
+                <div class="formgroup">
+                  <label>বহুপদী MCQ সংখ্যা (i, ii, iii)</label>
+                  <input id="polyMcqCount" type="number" min="0" value="3">
+                </div>
+                <div class="formgroup">
+                  <label>বহুপদী MCQ % (ঐচ্ছিক)</label>
+                  <input id="polyMcqPct" type="number" min="0" max="100" value="0" placeholder="0 দিলে সংখ্যা ব্যবহার হবে">
+                </div>
+              </div>
+
+              <div class="formgrid3">
+                <div class="formgroup">
+                  <label>জ্ঞানমূলক %</label>
+                  <input id="knowledgePct" type="number" min="0" max="100" value="40">
+                </div>
+                <div class="formgroup">
+                  <label>অনুধাবনমূলক %</label>
+                  <input id="comprehensionPct" type="number" min="0" max="100" value="30">
+                </div>
+                <div class="formgroup">
+                  <label>প্রয়োগমূলক %</label>
+                  <input id="applicationPct" type="number" min="0" max="100" value="30">
+                </div>
+              </div>
+
               <div class="formgrid2">
                 <div class="formgroup">
                   <label>অটো পেজ ব্রেক (প্রতি কয়টি প্রশ্নের পর নতুন পেজ)</label>
@@ -354,13 +387,10 @@
                   </select>
                 </div>
               </div>
+
               <div class="rowbetween"><label>অধ্যায়ভিত্তিক শতকরা হার (%)</label><button id="addChapterRule" type="button" class="ghost">+ অধ্যায় যোগ</button></div>
               <div id="chapterRules"></div>
-              <div class="formgrid3" style="margin-top:8px">
-                <div class="formgroup"><label>Easy %</label><input id="easyPct" type="number" value="30"></div>
-                <div class="formgroup"><label>Medium %</label><input id="mediumPct" type="number" value="50"></div>
-                <div class="formgroup"><label>Hard %</label><input id="hardPct" type="number" value="20"></div>
-              </div>
+
               <div class="formgrid2">
                 <div class="formgroup"><label>উৎস ফিল্টার</label><select id="pSource"><option value="">সকল উৎস</option><option>Board Questions</option><option>Own Questions</option><option>College Questions</option></select></div>
                 <div class="formgroup"><label>বোর্ড ফিল্টার</label><select id="pBoard"><option value="">সকল বোর্ড</option></select></div>
@@ -376,7 +406,7 @@
           <div class="cardhead">
             <div>
               <h2>📄 প্রশ্নপত্র প্রিভিউ ও সরাসরি এডিটর</h2>
-              <small style="color:#64748b">💡 প্রিভিউয়ের হেডিং বা যেকোনো প্রশ্নের লেখায় ক্লিক করে সরাসরি এডিট করতে পারবেন।</small>
+              <small style="color:#64748b">💡 হেডিং বা যেকোনো প্রশ্নের লেখায় ক্লিক করে সরাসরি এডিট করুন; প্রশ্ন বদলাতে 🔄 চাপুন।</small>
             </div>
             <div class="rowgap">
               <button id="insertPageBreakBtn" class="ghost" title="নির্বাচিত স্থানে নতুন পেজ শুরু করুন">📄+ পেজ ব্রেক</button>
@@ -393,6 +423,10 @@
               <option value="'Kalpurush', 'Times New Roman', serif" selected>Kalpurush + Times New Roman</option>
               <option value="'Kalpurush', sans-serif">শুধু Kalpurush (বাংলা)</option>
               <option value="'Times New Roman', serif">শুধু Times New Roman (English)</option>
+            </select>
+            <select id="optLayoutMode" title="MCQ অপশন সাজানোর ধরন">
+              <option value="side_by_side" selected>অপশন: পাশাপাশি (2-Col)</option>
+              <option value="stacked">অপশন: নিচে নিচে (1-Col)</option>
             </select>
             <select id="optSerialStyle" title="অপশন ও প্রশ্ন সিরিয়াল">
               <option value="bn">সিরিয়াল: (ক) (খ) (গ) (ঘ)</option>
@@ -500,6 +534,31 @@
       </div>
     </section>
   </main>
+</div>
+
+<!-- NON-BLOCKING BACKGROUND / SIDE PROGRESS DOCK -->
+<div id="bgTaskDock" class="bg-dock hidden">
+  <div class="bg-dock-head">
+    <b id="bgTaskTitle">⏳ ব্যাকগ্রাউন্ডে প্রসেস চলছে...</b>
+    <button type="button" id="closeBgDockBtn" class="bg-mini-btn">✕</button>
+  </div>
+  <div class="bg-progress-bar"><div id="bgTaskFill"></div></div>
+  <small id="bgTaskText" class="bg-dock-sub">অপেক্ষা করুন...</small>
+</div>
+
+<!-- SAME-CHAPTER QUESTION PICKER MODAL FOR REPLACE -->
+<div id="replaceModal" class="modal hidden">
+  <div class="modalcard modal-lg">
+    <div class="cardhead">
+      <div>
+        <h2>🔄 একই চ্যাপ্টারের এভেইলেবল প্রশ্ন থেকে বেছে নিন</h2>
+        <p id="replaceContextInfo" style="margin:2px 0 0;color:#475569;font-size:13px"></p>
+      </div>
+      <button type="button" id="closeReplaceModal" class="iconbtn">✕</button>
+    </div>
+    <input id="replaceSearchInput" placeholder="🔍 প্রশ্ন খুঁজে দেখুন..." style="margin-bottom:10px">
+    <div id="replaceCandidatesList" class="replace-list"></div>
+  </div>
 </div>
 
 <!-- RICH QUESTION EDITOR MODAL -->
