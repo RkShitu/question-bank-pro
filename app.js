@@ -10,11 +10,12 @@ const S = {
   viewMode: "table",
   selectedIds: new Set(),
   drill: { classId: null, subjectId: null, chapterId: null, type: null },
-  pendingBulk: { rows: [], type: "MCQ", fileName: "" },
-  paperMode: "CQ_MCQ", // "MCQ" | "CQ" | "CQ_MCQ"
+  pendingBulk: { rows: [], type: "MCQ", isPolyBulk: false, fileName: "" },
+  paperMode: "CQ_MCQ",
   paperQuestions: [],
   manualBreaks: new Set(),
-  paperLogo: ""
+  paperLogo: "",
+  replacingIndex: null
 };
 
 const TYPES = ["MCQ", "CQ", "Short Question", "Broad Question", "Image-based Question"];
@@ -35,6 +36,19 @@ function getOptLabel(idx, style) {
   return `${String.fromCharCode(65 + idx)}.`;
 }
 
+function isPolyQuestion(q) {
+  const txt = String(q?.text || "");
+  return /\bi\.\s/i.test(txt) && /\bii\.\s/i.test(txt);
+}
+
+function getCognitiveTier(q) {
+  const diff = String(q?.difficulty || "Medium").toLowerCase();
+  const text = String(q?.text || "").toLowerCase();
+  if (diff === "easy" || /কী|কাকে বলে|সংজ্ঞা|what is|define/.test(text)) return "knowledge";
+  if (diff === "hard" || /বিশ্লেষণ|মূল্যায়ন|যাচাই|সম্ভাব্যতা|analyse|evaluate|prove/.test(text)) return "application";
+  return "comprehension";
+}
+
 let toastTimer = null;
 function msg(t) {
   const x = $("toast");
@@ -44,6 +58,17 @@ function msg(t) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => x.classList.remove("show"), 3600);
 }
+
+/* Non-blocking Background Dock Controller */
+function setBgDock(visible, title = "", pct = 0, subText = "") {
+  const dock = $("bgTaskDock");
+  if (!dock) return;
+  dock.classList.toggle("hidden", !visible);
+  if (title) $("bgTaskTitle").textContent = title;
+  $("bgTaskFill").style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  if (subText) $("bgTaskText").textContent = subText;
+}
+$("closeBgDockBtn").onclick = () => $("bgTaskDock").classList.add("hidden");
 
 let activeLoaders = 0;
 function setLoading(on) {
@@ -99,7 +124,7 @@ function jsonpRequest(action, data = {}, timeoutMs = 35000) {
 }
 
 async function api(action, data = {}, opts = {}) {
-  const showLoader = opts.showLoader !== false;
+  const showLoader = opts.showLoader === true;
   const timeoutMs = opts.timeoutMs || 45000;
   if (showLoader) setLoading(true);
   try {
@@ -141,6 +166,7 @@ function conn(ok, t) {
   $("status").textContent = t;
   $("status").classList.toggle("ok", ok);
   $("sideStatus").textContent = ok ? "সংযুক্ত (Connected)" : "সংযুক্ত নয়";
+  $("sideStatus").classList.toggle("ok", ok);
 }
 
 async function refresh() {
@@ -149,12 +175,12 @@ async function refresh() {
     return false;
   }
   try {
-    const r = await api("bootstrap");
+    const r = await api("bootstrap", {}, { showLoader: S.questions.length === 0 });
     Object.assign(S, r.data);
     renderAll();
     conn(true, "Google Sheets সংযুক্ত");
     $("sideCounts").textContent = `${S.questions.length} প্রশ্ন • ${S.classes.length} শ্রেণি`;
-    $("connectMsg").textContent = `সফলভাবে সংযুক্ত (v${r.version || "3.3"})। মোট ${S.questions.length}টি প্রশ্ন লোড হয়েছে।`;
+    $("connectMsg").textContent = `সফলভাবে সংযুক্ত (v${r.version || "3.4"})। মোট ${S.questions.length}টি প্রশ্ন লোড হয়েছে।`;
     return true;
   } catch (e) {
     conn(false, "সংযোগ ব্যর্থ");
@@ -199,7 +225,7 @@ function renderAll() {
   renderUploadLogs();
 }
 
-/* 1. DASHBOARD KPI & DYNAMIC DRILLDOWN */
+/* 1. DASHBOARD KPI & CLEAR CLASS DRILLDOWN */
 function renderStats() {
   $("sQuestions").textContent = S.questions.length;
   $("sClasses").textContent = S.classes.length;
@@ -231,9 +257,14 @@ function renderDrilldown() {
     box.innerHTML = S.classes.map(c => {
       const qCount = S.questions.filter(q => String(q.classId) === String(c.id)).length;
       const subCount = S.subjects.filter(s => String(s.classId) === String(c.id) || !s.classId).length;
+      const chapCount = S.chapters.filter(ch => String(ch.classId) === String(c.id)).length;
       return `<div class="drill-card" onclick="setDrillClass('${c.id}')">
-        <div><b>🎓 ${esc(c.name)}</b><small>${esc(c.level || "Academic")} ${c.group ? "• " + esc(c.group) : ""}</small></div>
-        <span class="dc-count">${qCount}টি প্রশ্ন • ${subCount} বিষয়</span>
+        <div>
+          <b>🎓 ${esc(c.name)}</b>
+          <small>${esc(c.level || "Academic")} ${c.group ? "• " + esc(c.group) : ""}</small><br>
+          <small style="color:#1d4ed8;font-weight:600">${subCount} বিষয় • ${chapCount} অধ্যায়</small>
+        </div>
+        <span class="dc-count">${qCount} প্রশ্ন</span>
       </div>`;
     }).join("");
   } else if (!subjectId) {
@@ -243,7 +274,7 @@ function renderDrilldown() {
           const cnt = S.questions.filter(q => String(q.classId) === String(classId) && String(q.subjectId) === String(s.id)).length;
           return `<div class="drill-card" onclick="setDrillSubject('${s.id}')">
             <div><b>📘 ${esc(s.name)}</b><small>কোড: ${esc(s.code || "—")}</small></div>
-            <span class="dc-count">${cnt}টি প্রশ্ন</span>
+            <span class="dc-count">${cnt} প্রশ্ন</span>
           </div>`;
         }).join("")
       : `<div class="empty">এই শ্রেণিতে কোনো বিষয় পাওয়া যায়নি।</div>`;
@@ -254,7 +285,7 @@ function renderDrilldown() {
           const cnt = S.questions.filter(q => String(q.chapterId) === String(ch.id)).length;
           return `<div class="drill-card" onclick="setDrillChapter('${ch.id}')">
             <div><b>📑 অধ্যায় ${esc(ch.number || "")}: ${esc(ch.name)}</b><small>${esc(subjName(subjectId))}</small></div>
-            <span class="dc-count">${cnt}টি প্রশ্ন</span>
+            <span class="dc-count">${cnt} প্রশ্ন</span>
           </div>`;
         }).join("")
       : `<div class="empty">এই বিষয়ে কোনো অধ্যায় পাওয়া যায়নি।</div>`;
@@ -263,7 +294,7 @@ function renderDrilldown() {
       const cnt = S.questions.filter(q => String(q.chapterId) === String(chapterId) && q.type === t).length;
       return `<div class="drill-card" onclick="setDrillType('${t}')">
         <div><b>📌 ${esc(t)}</b><small>${esc(chapName(chapterId))}</small></div>
-        <span class="dc-count">${cnt}টি প্রশ্ন</span>
+        <span class="dc-count">${cnt} প্রশ্ন</span>
       </div>`;
     }).join("");
   } else {
@@ -304,9 +335,10 @@ function renderRecent() {
     : `<div class="empty">এখনো কোনো প্রশ্নপত্র সংরক্ষণ করা হয়নি।</div>`;
 }
 
-/* 2. SEPARATE BULK EXCEL TEMPLATES & UPLOAD WITH ADAPTIVE BATCHING */
+/* 2. SEPARATE BULK EXCEL TEMPLATES (INCLUDING বহুপদী MCQ) & NON-BLOCKING BACKGROUND UPLOAD */
 const TEMPLATES = {
   MCQ: [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "১ ফ্যারাডে সমান কত কুলম্ব?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Correct Answer": "A", Explanation: "1 mole electron = 96500 C", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "faraday" }],
+  MCQ_POLY: [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Question: "তড়িৎ বিশ্লেষ্যের ক্ষেত্রে—", "Statement i": "এটি দ্রবণে আয়ন উৎপন্ন করে", "Statement ii": "তড়িৎ পরিবহন করে", "Statement iii": "গলিত অবস্থায় পরিবাহী হয়", Footer: "নিচের কোনটি সঠিক?", "Option A": "i ও ii", "Option B": "i ও iii", "Option C": "ii ও iii", "Option D": "i, ii ও iii", "Correct Answer": "D", Marks: 1, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "poly" }],
   CQ: [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Galvanic Cell", "Main Question": "Zn(s) | Zn2+(aq) || Cu2+(aq) | Cu(s) কোষটি লক্ষ্য কর।", "Sub Question A": "তড়িৎদ্বার বিভব কী?", "Sub Question B": "লবণ সেতুর ভূমিকা লেখ।", "Sub Question C": "কোষটির EMF নির্ণয় কর।", "Sub Question D": "বিক্রিয়াটি স্বতঃস্ফূর্ত হবে কি না বিশ্লেষণ কর।", Marks: 10, Difficulty: "Medium", Board: "Chattogram", Year: 2023, Source: "Board Questions", Language: "Bangla", Tags: "galvanic" }],
   "Short Question": [{ Class: "Class 10", Subject: "Physics", Chapter: "Motion", Topic: "Acceleration", Question: "ত্বরণ কাকে বলে? এর একক ও মাত্রা লেখ।", Marks: 2, Difficulty: "Easy", Board: "Rajshahi", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "motion" }],
   "Broad Question": [{ Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "বেনজিনের নাইট্রেশন বিক্রিয়ার কৌশল বর্ণনা কর।", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "Bangla", Tags: "organic" }],
@@ -326,7 +358,9 @@ document.querySelectorAll("[data-dl-tpl]").forEach(btn => {
 
 document.querySelectorAll("[data-ul-tpl]").forEach(btn => {
   btn.onclick = () => {
-    S.pendingBulk.type = btn.dataset.ulTpl;
+    const t = btn.dataset.ulTpl;
+    S.pendingBulk.isPolyBulk = t === "MCQ_POLY";
+    S.pendingBulk.type = t === "MCQ_POLY" ? "MCQ" : t;
     $("typedExcelInput").click();
   };
 });
@@ -340,33 +374,54 @@ $("typedExcelInput").onchange = async e => {
     if (!raw.length) throw new Error("Excel ফাইলটি খালি।");
 
     const qType = S.pendingBulk.type;
+    const isPolyBulk = S.pendingBulk.isPolyBulk;
+
     const mapped = raw
       .map(r => {
+        let qText = String(r.Question || r.question || r["Main Question"] || r.Main_Question || r.text || "").trim();
+        const s1 = String(r["Statement i"] || r["Statement_i"] || r.stmt1 || "").trim();
+        const s2 = String(r["Statement ii"] || r["Statement_ii"] || r.stmt2 || "").trim();
+        const s3 = String(r["Statement iii"] || r["Statement_iii"] || r.stmt3 || "").trim();
+        const footer = String(r.Footer || r.footer || (isPolyBulk ? "নিচের কোনটি সঠিক?" : "")).trim();
+
+        if (s1 || s2 || s3) {
+          const polyLines = [
+            s1 ? `i. ${s1}` : "",
+            s2 ? `ii. ${s2}` : "",
+            s3 ? `iii. ${s3}` : "",
+            footer
+          ].filter(Boolean).join("\n");
+          qText = qText ? `${qText}\n${polyLines}` : polyLines;
+        }
+
         const base = {
-          type: String(r.Type || r.type || qType).trim(),
+          type: "MCQ",
           class: String(r.Class || r.class || "").trim(),
           subject: String(r.Subject || r.subject || "").trim(),
           chapter: String(r.Chapter || r.chapter || "").trim(),
           topic: String(r.Topic || r.topic || "").trim(),
-          text: String(r.Question || r.question || r["Main Question"] || r.Main_Question || r.text || "").trim(),
+          text: qText,
           marks: Number(r.Marks || r.marks) || (qType === "CQ" ? 10 : qType === "Broad Question" ? 5 : qType === "Short Question" ? 2 : 1),
           difficulty: String(r.Difficulty || r.difficulty || "Medium").trim(),
           board: String(r.Board || r.board || "").trim(),
           year: String(r.Year || r.year || "").trim(),
           sourceType: String(r.Source || r.source || r.sourceType || "Own Questions").trim(),
           language: String(r.Language || r.language || "Bangla").trim(),
-          tags: String(r.Tags || r.tags || "").trim(),
+          tags: String(r.Tags || r.tags || (isPolyBulk ? "poly, mcq" : "")).trim(),
           explanation: String(r.Explanation || r.explanation || "").trim(),
           imageUrl: String(r["Image URL"] || r.Image_URL || r.imageUrl || "").trim(),
           imageCaption: String(r["Image Caption"] || r.Image_Caption || r.imageCaption || "").trim()
         };
-        if (qType === "MCQ" || r["Option A"] || r.Option_A) {
+
+        if (!isPolyBulk) base.type = String(r.Type || r.type || qType).trim();
+
+        if (base.type === "MCQ" || r["Option A"] || r.Option_A) {
           const ans = String(r["Correct Answer"] || r.Correct_Answer || r.answer || "").trim().toUpperCase();
           base.options = ["A", "B", "C", "D"]
             .map(ltr => ({ text: String(r["Option " + ltr] || r["Option_" + ltr] || "").trim(), correct: ans === ltr }))
             .filter(o => o.text);
         }
-        if (qType === "CQ" || r["Sub Question A"] || r.Sub_A) {
+        if (base.type === "CQ" || r["Sub Question A"] || r.Sub_A) {
           base.subQuestions = ["A", "B", "C", "D"]
             .map((ltr, idx) => ({ label: ["ক", "খ", "গ", "ঘ"][idx], text: String(r["Sub Question " + ltr] || r["Sub_" + ltr] || "").trim(), marks: idx + 1 }))
             .filter(sq => sq.text);
@@ -376,7 +431,7 @@ $("typedExcelInput").onchange = async e => {
       .filter(x => x.text || x.subject);
 
     if (!mapped.length) throw new Error("ফাইলে কোনো বৈধ প্রশ্ন সারি পাওয়া যায়নি।");
-    S.pendingBulk = { rows: mapped, type: qType, fileName: file.name };
+    S.pendingBulk = { rows: mapped, type: qType, isPolyBulk, fileName: file.name };
     renderBulkPreview();
   } catch (err) {
     msg(err.message);
@@ -386,12 +441,11 @@ $("typedExcelInput").onchange = async e => {
 };
 
 function renderBulkPreview() {
-  const { rows, type, fileName } = S.pendingBulk;
+  const { rows, type, isPolyBulk, fileName } = S.pendingBulk;
   $("bulkPreviewArea").classList.remove("hidden");
   $("bulkSummaryReport").classList.add("hidden");
-  $("bulkProgressWrap").classList.add("hidden");
-  $("bpTitle").textContent = `প্রিভিউ: ${fileName} (${type})`;
-  $("bpSubtitle").textContent = `মোট ${rows.length}টি সারি পাওয়া গেছে। যাচাই করে ইমপোর্ট বাটনে ক্লিক করুন।`;
+  $("bpTitle").textContent = `প্রিভিউ: ${fileName} (${isPolyBulk ? "বহুপদী → MCQ" : type})`;
+  $("bpSubtitle").textContent = `মোট ${rows.length}টি সারি পাওয়া গেছে। ব্যাকগ্রাউন্ডে আপলোড শুরু করতে পারেন।`;
   $("bpHead").innerHTML = `<tr><th>#</th><th>Class</th><th>Subject</th><th>Chapter</th><th>Question</th><th>Marks</th><th>Difficulty</th></tr>`;
   $("bpBody").innerHTML = rows.slice(0, 50).map((r, i) => `<tr>
     <td>${i + 1}</td><td>${esc(r.class)}</td><td>${esc(r.subject)}</td><td>${esc(r.chapter)}</td>
@@ -441,15 +495,15 @@ $("confirmBulkBtn").onclick = async () => {
   if (!rows.length) return;
   if (!S.api) return msg("Settings থেকে Google Apps Script /exec URL যুক্ত করুন।");
 
-  $("bulkProgressWrap").classList.remove("hidden");
   $("bulkSummaryReport").classList.add("hidden");
   $("confirmBulkBtn").disabled = true;
   $("cancelBulkBtn").disabled = true;
-  setLoading(true);
 
   let imported = 0, failed = 0, duplicates = 0, processedCount = 0;
   const allErrors = [];
   const batches = buildAdaptiveBatches(rows, { fileName, defaultType: type, totalRows: rows.length });
+
+  setBgDock(true, `☁️ আপলোড চলছে: ${fileName}`, 2, `০ / ${rows.length} প্রশ্ন প্রসেস হচ্ছে (অন্য ট্যাব/মেনু ব্যবহার করতে পারেন)`);
 
   try {
     for (let bIdx = 0; bIdx < batches.length; bIdx++) {
@@ -458,9 +512,8 @@ $("confirmBulkBtn").onclick = async () => {
       const offset = processedCount;
       processedCount += batch.length;
 
-      const pct = Math.min(100, Math.round((processedCount / rows.length) * 100));
-      $("bulkProgressFill").style.width = pct + "%";
-      $("bulkProgressText").textContent = `আপলোড হচ্ছে: ${processedCount} / ${rows.length} (${pct}%)`;
+      const pct = Math.min(99, Math.round((processedCount / rows.length) * 100));
+      setBgDock(true, `☁️ আপলোড চলছে (${pct}%)`, pct, `${processedCount} / ${rows.length} প্রশ্ন ডাটাবেসে যাচ্ছে...`);
 
       const meta = { fileName, defaultType: type, offset, totalRows: rows.length, prevImported: imported, prevFailed: failed, prevDuplicates: duplicates, isLastBatch };
       try {
@@ -492,28 +545,25 @@ $("confirmBulkBtn").onclick = async () => {
       }
     }
 
-    $("bulkProgressFill").style.width = "100%";
-    $("bulkProgressText").textContent = `সম্পন্ন: ${rows.length} / ${rows.length} (100%)`;
+    setBgDock(true, "✅ ব্যাকগ্রাউন্ড আপলোড সম্পন্ন", 100, `সফল: ${imported} • ডুপ্লিকেট: ${duplicates} • ব্যর্থ: ${failed}`);
     $("bulkSummaryReport").classList.remove("hidden");
     $("bulkSummaryReport").innerHTML = `
       <b>${imported > 0 || duplicates > 0 ? "✅ বাল্ক ইমপোর্ট সম্পন্ন হয়েছে:" : "⚠️ বাল্ক ইমপোর্ট রিপোর্ট:"}</b><br>
-      • মোট সারি (Total Rows): <b>${rows.length}</b> | সফল (Imported): <b style="color:#059669">${imported}</b> | ডুপ্লিকেট: <b style="color:#d97706">${duplicates}</b> | ব্যর্থ (Failed): <b style="color:#dc2626">${failed}</b>
+      • মোট সারি: <b>${rows.length}</b> | সফল: <b style="color:#059669">${imported}</b> | ডুপ্লিকেট: <b style="color:#d97706">${duplicates}</b> | ব্যর্থ: <b style="color:#dc2626">${failed}</b>
       ${allErrors.length ? `<div style="margin-top:6px;color:#b91c1c;font-size:12px"><b>ত্রুটিসমূহ:</b> ${esc(allErrors.slice(0, 10).join(" | "))}</div>` : ""}
     `;
     try { await refresh(); } catch (_) {}
     if (imported > 0) msg(`সফলভাবে ${imported}টি প্রশ্ন ইমপোর্ট হয়েছে!`);
-    else if (duplicates > 0 && failed === 0) msg(`সবগুলো (${duplicates}টি) প্রশ্ন ইতোমধ্যে ডাটাবেসে আছে।`);
-    else msg(allErrors[0] || "ইমপোর্ট সম্পন্ন হয়নি।");
   } catch (err) {
+    setBgDock(true, "⚠️ আপলোডে সমস্যা হয়েছে", 100, err.message);
     msg(err.message);
   } finally {
-    setLoading(false);
     $("confirmBulkBtn").disabled = false;
     $("cancelBulkBtn").disabled = false;
   }
 };
 
-/* 3. RICH QUESTION EDITOR (WITH MATH LATEX, বহুপদী MCQ & IMAGE EDITOR) */
+/* 3. RICH QUESTION EDITOR */
 document.querySelectorAll("[data-open-entry]").forEach(btn => {
   btn.onclick = () => openQ(null, btn.dataset.openEntry);
 });
@@ -567,7 +617,7 @@ function openQ(item = null, defaultType = "MCQ") {
         </select>
       </div>
       <div class="formgroup"><label>নম্বর (Marks)</label><input name="marks" type="number" step="0.5" value="${esc(x.marks || (qType === "CQ" ? 10 : 1))}"></div>
-      <div class="formgroup"><label>কঠিনতার মান (Difficulty)</label>
+      <div class="formgroup"><label>কঠিনতার মান / স্তর (Difficulty)</label>
         <select name="difficulty">
           ${["Easy", "Medium", "Hard"].map(d => `<option ${x.difficulty === d ? "selected" : ""}>${d}</option>`).join("")}
         </select>
@@ -1017,7 +1067,7 @@ $("exportBtn").onclick = () => {
   XLSX.writeFile(wb, "QuestionBankPro_Filtered_Export.xlsx");
 };
 
-/* 5. SMART PAPER GENERATOR (3 MODES: MCQ / CQ / CQ+MCQ + HALF-PAGE SPLIT + AUTO PAGE BREAK) */
+/* 5. SMART PAPER GENERATOR (3 MODES + KNOWLEDGE/COMPREHENSION/APPLICATION % + POLY MCQ + SAME-CHAPTER REPLACE) */
 document.querySelectorAll("[data-toggle-wiz]").forEach(h => {
   h.onclick = () => h.parentElement.classList.toggle("collapsed");
 });
@@ -1025,11 +1075,12 @@ document.querySelectorAll("[data-toggle-wiz]").forEach(h => {
 function syncModeInputs() {
   const m = S.paperMode;
   $("mcqCountGroup").classList.toggle("hidden", m === "CQ");
+  $("mcqCognitiveBox").classList.toggle("hidden", m === "CQ");
   $("cqCountGroup").classList.toggle("hidden", m === "MCQ");
   $("mixedSplitMode").parentElement.classList.toggle("hidden", m !== "CQ_MCQ");
 
   const hints = {
-    MCQ: "শুধু MCQ মোড: নির্বাচিত বিষয়/অধ্যায় থেকে কেবল MCQ প্রশ্ন দিয়ে প্রশ্নপত্র তৈরি হবে।",
+    MCQ: "শুধু MCQ মোড: জ্ঞানমূলক/অনুধাবনমূলক/প্রয়োগমূলক % এবং বহুপদী হার অনুযায়ী MCQ নির্বাচন হবে।",
     CQ: "শুধু CQ মোড: নির্বাচিত বিষয়/অধ্যায় থেকে কেবল সৃজনশীল (CQ) প্রশ্ন দিয়ে প্রশ্নপত্র তৈরি হবে।",
     CQ_MCQ: "মিক্সড (CQ + MCQ) মোড: পেজের অর্ধেকে MCQ এবং অর্ধেকে CQ সাজানো হবে; প্রশ্ন বেশি হলে স্বয়ংক্রিয়ভাবে পরের পেজে যাবে।"
   };
@@ -1085,44 +1136,118 @@ function shuffle(arr) {
   return a;
 }
 
-function pickQuestionsForType(pool, qType, neededCount, rules, rSum, diffs, usedIds, warnings) {
+function pickMcqWithPriority(pool, neededCount, rules, rSum, cogShares, polyNeeded, usedIds, warnings) {
   if (neededCount <= 0) return [];
-  const byType = pool.filter(q => q.type === qType && !usedIds.has(String(q.id)));
-  let picked = [];
+  const allMcq = pool.filter(q => q.type === "MCQ" && !usedIds.has(String(q.id)));
+  const polyPool = allMcq.filter(q => isPolyQuestion(q));
+  const nonPolyPool = allMcq.filter(q => !isPolyQuestion(q));
+
+  const targetPoly = Math.min(neededCount, Math.max(0, polyNeeded));
+  const targetNormal = Math.max(0, neededCount - targetPoly);
+
+  const picked = [];
+
+  // 1) বহুপদী MCQ (i, ii, iii) নির্বাচন — চ্যাপ্টার ওয়েটেজ অনুযায়ী
+  if (targetPoly > 0) {
+    if (rules.length) {
+      rules.forEach(rule => {
+        const portion = rSum ? rule.pct / rSum : 1 / rules.length;
+        const cPoly = Math.round(targetPoly * portion);
+        const cPool = shuffle(polyPool.filter(q => String(q.chapterId) === String(rule.id) && !usedIds.has(String(q.id))));
+        cPool.slice(0, cPoly).forEach(q => { usedIds.add(String(q.id)); picked.push({ ...q, section: "MCQ" }); });
+      });
+    }
+    const curPolyCount = picked.length;
+    if (curPolyCount < targetPoly) {
+      shuffle(polyPool.filter(q => !usedIds.has(String(q.id))))
+        .slice(0, targetPoly - curPolyCount)
+        .forEach(q => { usedIds.add(String(q.id)); picked.push({ ...q, section: "MCQ" }); });
+    }
+    const gotPoly = picked.length;
+    if (gotPoly < targetPoly) {
+      warnings.push(`⚠️ বহুপদী MCQ: প্রয়োজন ${targetPoly}টি, পাওয়া গেছে ${gotPoly}টি।`);
+    }
+  }
+
+  // 2) সাধারণ MCQ নির্বাচন — জ্ঞানমূলক / অনুধাবনমূলক / প্রয়োগমূলক % ও চ্যাপ্টার প্রায়োরিটি বজায় রেখে
+  const cogTargets = [
+    { key: "knowledge", count: Math.round(targetNormal * cogShares.k) },
+    { key: "comprehension", count: Math.round(targetNormal * cogShares.c) },
+    { key: "application", count: Math.round(targetNormal * cogShares.a) }
+  ];
+
+  const normalPicked = [];
+  if (rules.length) {
+    rules.forEach(rule => {
+      const portion = rSum ? rule.pct / rSum : 1 / rules.length;
+      const chapQuota = Math.round(targetNormal * portion);
+      const chapAvail = nonPolyPool.filter(q => String(q.chapterId) === String(rule.id) && !usedIds.has(String(q.id)));
+
+      cogTargets.forEach(ct => {
+        const subQuota = Math.max(0, Math.round(ct.count * portion));
+        const matchCog = shuffle(chapAvail.filter(q => getCognitiveTier(q) === ct.key && !usedIds.has(String(q.id))));
+        matchCog.slice(0, subQuota).forEach(q => { usedIds.add(String(q.id)); normalPicked.push({ ...q, section: "MCQ" }); });
+      });
+
+      const alreadyInChap = normalPicked.filter(q => String(q.chapterId) === String(rule.id)).length;
+      if (alreadyInChap < chapQuota) {
+        shuffle(chapAvail.filter(q => !usedIds.has(String(q.id))))
+          .slice(0, chapQuota - alreadyInChap)
+          .forEach(q => { usedIds.add(String(q.id)); normalPicked.push({ ...q, section: "MCQ" }); });
+      }
+    });
+  } else {
+    cogTargets.forEach(ct => {
+      const matchCog = shuffle(nonPolyPool.filter(q => getCognitiveTier(q) === ct.key && !usedIds.has(String(q.id))));
+      matchCog.slice(0, ct.count).forEach(q => { usedIds.add(String(q.id)); normalPicked.push({ ...q, section: "MCQ" }); });
+    });
+  }
+
+  if (normalPicked.length < targetNormal) {
+    shuffle(nonPolyPool.filter(q => !usedIds.has(String(q.id))))
+      .slice(0, targetNormal - normalPicked.length)
+      .forEach(q => { usedIds.add(String(q.id)); normalPicked.push({ ...q, section: "MCQ" }); });
+  }
+
+  picked.push(...normalPicked.slice(0, targetNormal));
+
+  if (picked.length < neededCount) {
+    const fallback = shuffle(allMcq.filter(q => !usedIds.has(String(q.id)))).slice(0, neededCount - picked.length);
+    fallback.forEach(q => { usedIds.add(String(q.id)); picked.push({ ...q, section: "MCQ" }); });
+  }
+
+  if (picked.length < neededCount) {
+    warnings.push(`⚠️ MCQ: প্রয়োজন ${neededCount}টি, ডাটাবেসে পাওয়া গেছে ${picked.length}টি।`);
+  }
+
+  return picked.slice(0, neededCount);
+}
+
+function pickCqWithPriority(pool, neededCount, rules, rSum, cogShares, usedIds, warnings) {
+  if (neededCount <= 0) return [];
+  const byType = pool.filter(q => q.type === "CQ" && !usedIds.has(String(q.id)));
+  const picked = [];
 
   if (rules.length) {
     rules.forEach(rule => {
       const portion = rSum ? rule.pct / rSum : 1 / rules.length;
       const chapCount = Math.max(0, Math.round(neededCount * portion));
-      const chapPool = byType.filter(q => String(q.chapterId) === String(rule.id) && !usedIds.has(String(q.id)));
-      diffs.forEach(d => {
-        const dCount = Math.round(chapCount * d.p);
-        shuffle(chapPool.filter(q => q.difficulty === d.k && !usedIds.has(String(q.id)))).slice(0, dCount)
-          .forEach(q => { usedIds.add(String(q.id)); picked.push(q); });
-      });
-      if (picked.length < chapCount) {
-        shuffle(chapPool.filter(q => !usedIds.has(String(q.id)))).slice(0, chapCount - picked.length)
-          .forEach(q => { usedIds.add(String(q.id)); picked.push(q); });
-      }
-    });
-  } else {
-    diffs.forEach(d => {
-      const dCount = Math.round(neededCount * d.p);
-      shuffle(byType.filter(q => q.difficulty === d.k && !usedIds.has(String(q.id)))).slice(0, dCount)
-        .forEach(q => { usedIds.add(String(q.id)); picked.push(q); });
+      const chapPool = shuffle(byType.filter(q => String(q.chapterId) === String(rule.id) && !usedIds.has(String(q.id))));
+      chapPool.slice(0, chapCount).forEach(q => { usedIds.add(String(q.id)); picked.push({ ...q, section: "CQ" }); });
     });
   }
 
   if (picked.length < neededCount) {
-    shuffle(byType.filter(q => !usedIds.has(String(q.id)))).slice(0, neededCount - picked.length)
-      .forEach(q => { usedIds.add(String(q.id)); picked.push(q); });
+    shuffle(byType.filter(q => !usedIds.has(String(q.id))))
+      .slice(0, neededCount - picked.length)
+      .forEach(q => { usedIds.add(String(q.id)); picked.push({ ...q, section: "CQ" }); });
   }
 
   if (picked.length < neededCount) {
-    warnings.push(`⚠️ ${qType}: প্রয়োজন ${neededCount}টি, ডাটাবেসে পাওয়া গেছে ${picked.length}টি।`);
+    warnings.push(`⚠️ CQ: প্রয়োজন ${neededCount}টি, ডাটাবেসে পাওয়া গেছে ${picked.length}টি।`);
   }
 
-  return picked.slice(0, neededCount).map(q => ({ ...q, section: qType }));
+  return picked.slice(0, neededCount);
 }
 
 $("generate").onclick = () => {
@@ -1137,14 +1262,20 @@ $("generate").onclick = () => {
     return msg("অনুগ্রহ করে অন্তত ১টি MCQ বা CQ সংখ্যা দিন।");
   }
 
+  const kPct = Number($("knowledgePct").value) || 0;
+  const cPct = Number($("comprehensionPct").value) || 0;
+  const aPct = Number($("applicationPct").value) || 0;
+  const cogSum = kPct + cPct + aPct || 100;
+  const cogShares = { k: kPct / cogSum, c: cPct / cogSum, a: aPct / cogSum };
+
+  const polyPct = Number($("polyMcqPct").value) || 0;
+  const polyCountInput = Number($("polyMcqCount").value) || 0;
+  const polyNeeded = polyPct > 0 ? Math.round((mcqTarget * polyPct) / 100) : polyCountInput;
+
   const rules = [...document.querySelectorAll(".rule")]
     .map(r => ({ id: r.querySelector(".rule-chapter").value, pct: Number(r.querySelector(".rule-pct").value) || 0 }))
     .filter(x => x.id);
   const rSum = rules.reduce((a, b) => a + b.pct, 0);
-
-  const easy = Number($("easyPct").value) || 0, med = Number($("mediumPct").value) || 0, hard = Number($("hardPct").value) || 0;
-  const dTotal = easy + med + hard || 100;
-  const diffs = [{ k: "Easy", p: easy / dTotal }, { k: "Medium", p: med / dTotal }, { k: "Hard", p: hard / dTotal }];
 
   const pool = S.questions.filter(q =>
     String(q.subjectId) === String(subjectId) &&
@@ -1155,8 +1286,8 @@ $("generate").onclick = () => {
 
   const warnings = [];
   const usedIds = new Set();
-  const pickedMcq = pickQuestionsForType(pool, "MCQ", mcqTarget, rules, rSum, diffs, usedIds, warnings);
-  const pickedCq = pickQuestionsForType(pool, "CQ", cqTarget, rules, rSum, diffs, usedIds, warnings);
+  const pickedMcq = pickMcqWithPriority(pool, mcqTarget, rules, rSum, cogShares, polyNeeded, usedIds, warnings);
+  const pickedCq = pickCqWithPriority(pool, cqTarget, rules, rSum, cogShares, usedIds, warnings);
 
   $("selectionWarnings").classList.toggle("hidden", warnings.length === 0);
   $("selectionWarnings").innerHTML = warnings.join("<br>");
@@ -1174,20 +1305,22 @@ function getColumnRuleCss() {
   return baseStyle.replace(/^\d+(\.\d+)?px/, width);
 }
 
-function buildQuestionBlockHtml(q, idx, serialStyle) {
+function buildQuestionBlockHtml(q, idx, serialStyle, optLayoutMode) {
   const qNumLabel = formatSerialNum(idx + 1, serialStyle);
   const formattedText = esc(q.text).replace(/\n/g, "<br>");
+  const optsClass = optLayoutMode === "stacked" ? "opts stacked" : "opts";
+
   return `
     <div class="qblock" draggable="true" data-pidx="${idx}">
       <span class="qtools">
         <button type="button" onclick="toggleManualBreak(${idx})" title="এই প্রশ্নের আগে নতুন পেজ শুরু করুন">📄+</button>
         <button type="button" onclick="translateSinglePaperQ(${idx})" title="অনুবাদ (BN ↔ EN)">🌐</button>
-        <button type="button" onclick="replacePaperQ(${idx})" title="Replace">🔄</button>
+        <button type="button" onclick="replacePaperQ(${idx})" title="একই চ্যাপ্টারের প্রশ্ন থেকে বদলান">🔄</button>
         <button type="button" onclick="removePaperQ(${idx})" title="Remove">✕</button>
       </span>
       <span class="qtitle"><b>${qNumLabel}.</b> <span contenteditable="true" onblur="syncEditedQText(${idx}, this)">${formattedText}</span></span> <small>[${formatSerialNum(q.marks || 1, serialStyle)}]</small>
       ${q.imageUrl ? `<img src="${esc(q.imageUrl)}" style="width:${q.imageWidth || "100%"};margin:6px auto;display:block">` : ""}
-      ${q.options?.length ? `<div class="opts">${q.options.map((o, j) => `<div><b>${getOptLabel(j, serialStyle)}</b> <span contenteditable="true" onblur="syncEditedOptText(${idx}, ${j}, this)">${esc(o.text)}</span></div>`).join("")}</div>` : ""}
+      ${q.options?.length ? `<div class="${optsClass}">${q.options.map((o, j) => `<div><b>${getOptLabel(j, serialStyle)}</b> <span contenteditable="true" onblur="syncEditedOptText(${idx}, ${j}, this)">${esc(o.text)}</span></div>`).join("")}</div>` : ""}
       ${q.subQuestions?.length ? `<div class="subqs">${q.subQuestions.map((s, sj) => `<div><b>(${esc(s.label)})</b> <span contenteditable="true" onblur="syncEditedSubQText(${idx}, ${sj}, this)">${esc(s.text)}</span> [${formatSerialNum(s.marks, serialStyle)}]</div>`).join("")}</div>` : ""}
     </div>
   `;
@@ -1199,6 +1332,7 @@ function renderPaper() {
   const orient = $("paperOrientation").value;
   const fontFamily = $("paperFont").value;
   const serialStyle = $("optSerialStyle").value;
+  const optLayoutMode = $("optLayoutMode").value;
   const col = Number($("paperColumns").value) || 2;
   const align = $("paperAlign").value;
   const fontSize = $("paperFontSize").value;
@@ -1218,13 +1352,12 @@ function renderPaper() {
     <span>মোড: <b>${S.paperMode === "CQ_MCQ" ? "CQ + MCQ" : S.paperMode}</b></span>
     <span>মোট প্রশ্ন: <b>${S.paperQuestions.length}টি</b> (MCQ: ${mcqCount}, CQ: ${cqCount})</span>
     <span>মোট নম্বর: <b>${totalSelectedMarks}</b></span>
-    <span>কলাম: <b>${col}</b> (${size.toUpperCase()})</span>
+    <span>কলাম: <b>${col}</b> • অপশন: <b>${optLayoutMode === "stacked" ? "নিচে নিচে" : "পাশাপাশি"}</b></span>
   `;
 
   let bodyHtml = "";
 
   if (S.paperMode === "CQ_MCQ" && mixedSplitMode === "half_page" && mcqCount > 0 && cqCount > 0) {
-    // প্রথম অর্ধেকে MCQ এবং নিচের অর্ধেকে CQ (অতিরিক্ত অংশ স্বয়ংক্রিয়ভাবে পরের পেজে যাবে)
     let mcqHtml = `<div class="sectionhead" contenteditable="true">ক-বিভাগ: বহুনির্বাচনী প্রশ্ন (MCQ)</div>`;
     let cqHtml = `<div class="sectionhead" contenteditable="true">খ-বিভাগ: সৃজনশীল প্রশ্ন (CQ)</div>`;
 
@@ -1232,7 +1365,7 @@ function renderPaper() {
       const breakHtml = (S.manualBreaks.has(idx) || (autoBreakEvery > 0 && idx > 0 && idx % autoBreakEvery === 0))
         ? `<div class="page-break-marker">--- নতুন পেজ শুরু ---</div>`
         : "";
-      const block = breakHtml + buildQuestionBlockHtml(q, idx, serialStyle);
+      const block = breakHtml + buildQuestionBlockHtml(q, idx, serialStyle, optLayoutMode);
       if (q.section === "MCQ" || q.type === "MCQ") mcqHtml += block;
       else cqHtml += block;
     });
@@ -1257,7 +1390,7 @@ function renderPaper() {
         const secLabel = lastSec === "MCQ" ? "বহুনির্বাচনী প্রশ্ন (MCQ)" : (lastSec === "CQ" ? "সৃজনশীল প্রশ্ন (CQ)" : lastSec);
         inner += `<div class="sectionhead" contenteditable="true" onclick="togglePaperSection(this)">${esc(secLabel)}</div>`;
       }
-      inner += buildQuestionBlockHtml(q, idx, serialStyle);
+      inner += buildQuestionBlockHtml(q, idx, serialStyle, optLayoutMode);
     });
     bodyHtml = `<div class="paperbody" style="column-count:${col};column-rule:${colRule};text-align:${align};font-size:${fontSize}pt">${inner}</div>`;
   }
@@ -1321,15 +1454,65 @@ function enablePaperDragDrop() {
 }
 
 window.removePaperQ = idx => { S.paperQuestions.splice(idx, 1); renderPaper(); };
+
+/* SAME-CHAPTER QUESTION PICKER MODAL FOR REPLACE */
 window.replacePaperQ = idx => {
   const cur = S.paperQuestions[idx];
-  const used = new Set(S.paperQuestions.map(x => String(x.id)));
-  const alt = S.questions.find(q => q.type === cur.type && String(q.subjectId) === String(cur.subjectId) && !used.has(String(q.id)));
-  if (!alt) return msg("বিকল্প নতুন কোনো প্রশ্ন পাওয়া যায়নি।");
-  S.paperQuestions[idx] = { ...alt, section: cur.section };
-  renderPaper();
-  msg("প্রশ্নটি প্রতিস্থাপন করা হয়েছে।");
+  if (!cur) return;
+  S.replacingIndex = idx;
+  const usedIds = new Set(S.paperQuestions.map(x => String(x.id)));
+
+  const sameChapterPool = S.questions.filter(q =>
+    q.type === cur.type &&
+    String(q.subjectId) === String(cur.subjectId) &&
+    (!cur.chapterId || String(q.chapterId) === String(cur.chapterId)) &&
+    !usedIds.has(String(q.id))
+  );
+
+  $("replaceContextInfo").textContent = `শ্রেণি: ${clsName(cur.classId)} • বিষয়: ${subjName(cur.subjectId)} • অধ্যায়: ${chapName(cur.chapterId)} • ধরন: ${cur.type} (${sameChapterPool.length}টি প্রশ্ন পাওয়া গেছে)`;
+  $("replaceSearchInput").value = "";
+  renderReplaceCandidates(sameChapterPool);
+  $("replaceModal").classList.remove("hidden");
+
+  $("replaceSearchInput").oninput = () => {
+    const term = $("replaceSearchInput").value.toLowerCase().trim();
+    const filtered = !term
+      ? sameChapterPool
+      : sameChapterPool.filter(q => String(q.text || "").toLowerCase().includes(term));
+    renderReplaceCandidates(filtered);
+  };
 };
+
+function renderReplaceCandidates(list) {
+  const box = $("replaceCandidatesList");
+  if (!list.length) {
+    box.innerHTML = `<div class="empty">এই চ্যাপ্টারে বদলানোর মতো আর কোনো নতুন প্রশ্ন পাওয়া যায়নি।</div>`;
+    return;
+  }
+  box.innerHTML = list.map(q => `
+    <div class="replace-item">
+      <div style="flex:1">
+        <b>${esc(q.text)}</b><br>
+        <small style="color:#475569">নম্বর: ${q.marks || 1} • মান: ${esc(q.difficulty || "Medium")} • বোর্ড: ${esc(q.board || "—")}</small>
+      </div>
+      <button type="button" class="primary" onclick="confirmReplaceCandidate('${q.id}')">এই প্রশ্ন নিন</button>
+    </div>
+  `).join("");
+  renderMath(box);
+}
+
+window.confirmReplaceCandidate = candId => {
+  const idx = S.replacingIndex;
+  const cur = S.paperQuestions[idx];
+  const cand = S.questions.find(q => String(q.id) === String(candId));
+  if (!cur || !cand) return;
+  S.paperQuestions[idx] = { ...cand, section: cur.section };
+  $("replaceModal").classList.add("hidden");
+  renderPaper();
+  msg("একই চ্যাপ্টারের প্রশ্ন দিয়ে সফলভাবে বদলানো হয়েছে।");
+};
+
+$("closeReplaceModal").onclick = () => $("replaceModal").classList.add("hidden");
 
 /* FREE TRANSLATION ENGINE (BANGLA <-> ENGLISH) */
 async function translateTextFree(text, targetLang = "en") {
@@ -1348,7 +1531,7 @@ window.translateSinglePaperQ = async idx => {
   if (!q) return;
   const hasBengali = /[\u0980-\u09FF]/.test(q.text);
   const targetLang = hasBengali ? "en" : "bn";
-  setLoading(true);
+  setBgDock(true, "🌐 প্রশ্ন অনুবাদ হচ্ছে...", 50, "অপেক্ষা করুন...");
   try {
     q.text = await translateTextFree(q.text, targetLang);
     if (Array.isArray(q.options)) {
@@ -1359,11 +1542,11 @@ window.translateSinglePaperQ = async idx => {
     }
     $("optSerialStyle").value = targetLang === "en" ? "en_lower" : "bn";
     renderPaper();
+    setBgDock(false);
     msg(targetLang === "en" ? "প্রশ্নটি ইংরেজিতে অনূদিত হয়েছে।" : "প্রশ্নটি বাংলায় অনূদিত হয়েছে।");
   } catch (err) {
+    setBgDock(false);
     msg(err.message);
-  } finally {
-    setLoading(false);
   }
 };
 
@@ -1372,9 +1555,11 @@ $("translateAllBtn").onclick = async () => {
   const sampleText = S.paperQuestions.map(q => q.text).join(" ");
   const hasBengali = /[\u0980-\u09FF]/.test(sampleText);
   const targetLang = hasBengali ? "en" : "bn";
-  setLoading(true);
+  setBgDock(true, "🌐 সম্পূর্ণ প্রশ্নপত্র অনুবাদ হচ্ছে...", 5, `০ / ${S.paperQuestions.length} প্রশ্ন`);
   try {
     for (let i = 0; i < S.paperQuestions.length; i++) {
+      const pct = Math.round(((i + 1) / S.paperQuestions.length) * 100);
+      setBgDock(true, `🌐 অনুবাদ চলছে (${pct}%)`, pct, `${i + 1} / ${S.paperQuestions.length} প্রশ্ন`);
       const q = S.paperQuestions[i];
       q.text = await translateTextFree(q.text, targetLang);
       if (Array.isArray(q.options)) {
@@ -1386,11 +1571,11 @@ $("translateAllBtn").onclick = async () => {
     }
     $("optSerialStyle").value = targetLang === "en" ? "en_lower" : "bn";
     renderPaper();
+    setBgDock(false);
     msg(targetLang === "en" ? "সম্পূর্ণ প্রশ্নপত্র ইংরেজিতে অনূদিত হয়েছে!" : "সম্পূর্ণ প্রশ্নপত্র বাংলায় অনূদিত হয়েছে!");
   } catch (err) {
+    setBgDock(false);
     msg(err.message);
-  } finally {
-    setLoading(false);
   }
 };
 
@@ -1402,7 +1587,7 @@ window.togglePaperSection = h => {
   }
 };
 
-["paperFont", "optSerialStyle", "paperColumns", "colLineStyle", "colLineWidth", "paperSize", "paperOrientation", "paperAlign", "paperFontSize", "autoPageBreakAfter", "mixedSplitMode"].forEach(id => {
+["paperFont", "optLayoutMode", "optSerialStyle", "paperColumns", "colLineStyle", "colLineWidth", "paperSize", "paperOrientation", "paperAlign", "paperFontSize", "autoPageBreakAfter", "mixedSplitMode"].forEach(id => {
   $(id).onchange = () => { if (S.paperQuestions.length) renderPaper(); };
 });
 
@@ -1487,7 +1672,7 @@ $("downloadPdfBtn").onclick = async () => {
     return;
   }
 
-  setLoading(true);
+  setBgDock(true, "📕 PDF তৈরি হচ্ছে...", 60, "অপেক্ষা করুন...");
   try {
     await html2pdf().set({
       margin: [10, 10, 10, 10],
@@ -1496,11 +1681,11 @@ $("downloadPdfBtn").onclick = async () => {
       html2canvas: { scale: 2, useCORS: true },
       jsPDF: { unit: "mm", format: size, orientation: orient }
     }).from(clone).save();
+    setBgDock(false);
     msg("PDF সফলভাবে ডাউনলোড হয়েছে!");
   } catch (err) {
+    setBgDock(false);
     window.print();
-  } finally {
-    setLoading(false);
   }
 };
 
