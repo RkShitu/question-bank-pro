@@ -1,85 +1,1249 @@
-const $=id=>document.getElementById(id);
-const S={api:localStorage.getItem("qbp_api")||"",lang:localStorage.getItem("qbp_lang")||"en",subjects:[],classes:[],chapters:[],topics:[],questions:[],papers:[],tab:"subjects",paperQuestions:[],paperTitle:""};
-const TYPES=["MCQ","CQ","Short Question","Broad Question","Image-based Question"];
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function msg(t){let x=$("toast");x.textContent=t;x.classList.add("show");setTimeout(()=>x.classList.remove("show"),2800)}
-function api(action,data={}){return new Promise((resolve,reject)=>{if(!S.api)return reject(Error("Settings থেকে Apps Script /exec URL দিন।"));let cb="qbp_"+Date.now()+"_"+Math.floor(Math.random()*9999),script=document.createElement("script"),payload=encodeURIComponent(JSON.stringify({action,...data})),timer=setTimeout(()=>{clean();reject(Error("API timeout. URL/deployment access পরীক্ষা করুন।"))},25000);function clean(){clearTimeout(timer);delete window[cb];script.remove()}window[cb]=r=>{clean();r?.ok?resolve(r):reject(Error(r?.error||"API error"))};script.onerror=()=>{clean();reject(Error("Apps Script API-তে সংযোগ করা যায়নি।"))};script.src=S.api+(S.api.includes("?")?"&":"?")+"payload="+payload+"&callback="+cb;document.body.appendChild(script)})}
-function conn(ok,t){$("status").textContent=t;$("status").classList.toggle("ok",ok);$("sideStatus").textContent=ok?"Connected":"Not connected"}
-async function refresh(){if(!S.api){conn(false,"Not connected");return}try{let r=await api("bootstrap");Object.assign(S,r.data);renderAll();conn(true,"Google Sheets connected");$("connectMsg").textContent="Connected. Database data loaded successfully.";return true}catch(e){conn(false,"Connection failed");$("connectMsg").textContent=e.message;msg(e.message);return false}}
-function nav(v){document.querySelectorAll(".view").forEach(x=>x.classList.remove("active"));$("view-"+v).classList.add("active");document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x.dataset.view===v));$("crumb").textContent=({dashboard:"Dashboard",bank:"Question Bank",paper:"Paper Generator",setup:"Academic Setup",settings:"Settings & Backup"})[v];$("sidebar").classList.remove("open");if(v==="paper")renderPaperSelectors()}
-document.querySelectorAll("[data-view]").forEach(x=>x.onclick=()=>nav(x.dataset.view));document.querySelectorAll("[data-goto]").forEach(x=>x.onclick=()=>nav(x.dataset.goto));$("menu").onclick=()=>$("sidebar").classList.toggle("open");
-function renderAll(){renderStats();renderFilters();renderBank();renderSetup()}
-function renderStats(){$("sQuestions").textContent=S.questions.length;$("sSubjects").textContent=S.subjects.length;$("sChapters").textContent=S.chapters.length;$("sPapers").textContent=S.papers.length}
-const subj=id=>S.subjects.find(x=>x.id===id)?.name||"—",clss=id=>S.classes.find(x=>x.id===id)?.name||"—",chap=id=>S.chapters.find(x=>x.id===id)?.name||"—";
-function setOptions(el,items,label,includeAll=false){el.innerHTML=(includeAll?'<option value="">'+label+'</option>':'<option value="">Select '+label+'</option>')+items.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}
-function renderFilters(){setOptions($("fSubject"),S.subjects,"All subjects",true);setOptions($("fChapter"),S.chapters,"All chapters",true)}
-function filtered(){let q=$("search").value.toLowerCase(),type=$("fType").value,s=$("fSubject").value,c=$("fChapter").value,b=$("fBoard").value,d=$("fDifficulty").value;return S.questions.filter(x=>(!q||[x.text,x.board,x.year,x.tags].join(" ").toLowerCase().includes(q))&&(!type||x.type===type)&&(!s||x.subjectId===s)&&(!c||x.chapterId===c)&&(!b||x.sourceType===b)&&(!d||x.difficulty===d))}
-function renderBank(){let rows=filtered();$("questionCount").textContent=rows.length+" questions";$("questionRows").innerHTML=rows.map(x=>`<tr><td>${esc(x.text).slice(0,180)}${x.imageUrl?" 📷":""}</td><td>${esc(x.type)}</td><td>${esc(subj(x.subjectId))}<br><small>${esc(chap(x.chapterId))}</small></td><td>${esc(x.sourceType||"Own")} / ${esc(x.year||"—")}</td><td>${esc(x.difficulty||"—")}</td><td><button class="actionbtn" data-qedit="${x.id}">Edit</button><button class="actionbtn" data-qdel="${x.id}">Delete</button></td></tr>`).join("");$("bankEmpty").classList.toggle("hidden",rows.length>0)}
-["search","fType","fSubject","fChapter","fBoard","fDifficulty"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",renderBank));
-function formField(label,name,value="",type="text",wide=false,opts=null){let c=opts?`<select name="${name}" ${name==="type"||name==="subjectId"?"required":""}><option value="">Select</option>${opts.map(o=>`<option value="${esc(o.value)}" ${String(value)===String(o.value)?"selected":""}>${esc(o.label)}</option>`).join("")}</select>`:`<input name="${name}" type="${type}" value="${esc(value)}">`;return `<div class="formgroup ${wide?"wide":""}"><label>${label}</label>${c}</div>`}
-function openQ(item=null){let x=item||{};let html='<div class="qformgrid">';
-html+=formField("Question type","type",x.type||"MCQ","",false,TYPES.map(t=>({value:t,label:t})));
-html+=formField("Subject","subjectId",x.subjectId||"","",false,S.subjects.map(a=>({value:a.id,label:a.name})));
-html+=formField("Class","classId",x.classId||"","",false,S.classes.map(a=>({value:a.id,label:a.name})));
-html+=formField("Chapter","chapterId",x.chapterId||"","",false,S.chapters.map(a=>({value:a.id,label:a.name})));
-html+=formField("Topic (optional)","topicId",x.topicId||"","",false,S.topics.map(a=>({value:a.id,label:a.name})));
-html+=formField("Marks","marks",x.marks||1,"number");html+=formField("Difficulty","difficulty",x.difficulty||"Medium","",false,["Easy","Medium","Hard"].map(t=>({value:t,label:t})));
-html+=formField("Source","sourceType",x.sourceType||"Own","",false,["Board","School","College","Own"].map(t=>({value:t,label:t})));
-html+=formField("Board / Institution","board",x.board||"");html+=formField("Year","year",x.year||"","number");
-html+=formField("Language","language",x.language||"Both","",false,["Bangla","English","Both"].map(t=>({value:t,label:t})));
-html+=formField("Tags (comma separated)","tags",x.tags||"");
-html+=`<div class="formgroup wide"><label>Question text / প্রশ্ন</label><textarea name="text" required>${esc(x.text||"")}</textarea></div>`;
-html+=`<div class="formgroup wide" id="optionsGroup"><label>MCQ options (write one option per line; prefix answer with *)</label><textarea name="options" placeholder="*Option A&#10;Option B&#10;Option C&#10;Option D">${esc((x.options||[]).map(o=>(o.correct?"*":"")+o.text).join("\n"))}</textarea></div>`;
-html+=formField("Image (optional)","imageFile","","file",true);
-html+=`<div class="formgroup wide"><label class="checkrow"><input type="checkbox" name="active" ${x.active===false?"":"checked"}> Active question</label><small>Image uploads are compressed and stored in Google Drive.</small></div></div>`;
-$("questionFields").innerHTML=html;$("modalTitle").textContent=item?"Edit question":"Add question";$("questionForm").dataset.id=x.id||"";$("modal").classList.remove("hidden");
-$("questionFields").querySelector('[name="type"]').onchange=e=>$("optionsGroup").classList.toggle("hidden",e.target.value!=="MCQ");
-$("optionsGroup").classList.toggle("hidden",(x.type||"MCQ")!=="MCQ");
+const $ = id => document.getElementById(id);
+const S = {
+  api: localStorage.getItem("qbp_api") || "",
+  lang: localStorage.getItem("qbp_lang") || "bn",
+  classes: [], subjects: [], chapters: [], topics: [],
+  questions: [], boards: [], sources: [], papers: [], uploadLogs: [],
+  tab: "classes",
+  viewMode: "table",
+  selectedIds: new Set(),
+  drill: { classId: null, subjectId: null, chapterId: null, type: null },
+  pendingBulk: { rows: [], type: "MCQ", fileName: "" },
+  paperQuestions: [],
+  paperLogo: ""
+};
+
+const TYPES = ["MCQ", "CQ", "Short Question", "Broad Question", "Image-based Question"];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clsName = id => S.classes.find(x => String(x.id) === String(id))?.name || "—";
+const subjName = id => S.subjects.find(x => String(x.id) === String(id))?.name || "—";
+const chapName = id => S.chapters.find(x => String(x.id) === String(id))?.name || "—";
+
+function msg(t) {
+  const x = $("toast");
+  x.textContent = t;
+  x.classList.add("show");
+  setTimeout(() => x.classList.remove("show"), 3200);
 }
-function closeQ(){$("modal").classList.add("hidden")}
-$("newQuestion").onclick=()=>openQ();$("closeModal").onclick=closeQ;$("cancelModal").onclick=closeQ;
-async function fileData(file){return new Promise((resolve,reject)=>{if(!file)return resolve("");let img=new Image(),reader=new FileReader();reader.onload=()=>{img.onload=()=>{let c=document.createElement("canvas"),scale=Math.min(1,1100/Math.max(img.width,img.height));c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext("2d").drawImage(img,0,0,c.width,c.height);resolve(c.toDataURL("image/jpeg",.68))};img.onerror=()=>reject(Error("Image could not be read"));img.src=reader.result};reader.onerror=reject;reader.readAsDataURL(file)})}
-async function uploadImage(data){if(!data)return "";let base=data.split(",")[1],mime=data.match(/^data:(.*?);/)[1],name="qbp_"+Date.now()+".jpg";let start=await api("imageStart",{name,mime,total:base.length});let id=start.uploadId;for(let i=0;i<base.length;i+=1800)await api("imageChunk",{uploadId:id,index:Math.floor(i/1800),chunk:base.slice(i,i+1800)});let done=await api("imageFinish",{uploadId:id,total:Math.ceil(base.length/1800)});return done.url}
-$("questionForm").onsubmit=async e=>{e.preventDefault();let f=e.currentTarget,fd=new FormData(f),data=Object.fromEntries(fd.entries());try{let file=f.querySelector('[name=imageFile]').files[0];delete data.imageFile;data.active=fd.has("active");data.options=(data.options||"").split(/\r?\n/).filter(Boolean).map(t=>({text:t.replace(/^\*/,""),correct:t.startsWith("*")}));if(file){msg("Uploading image…");data.imageUrl=await uploadImage(await fileData(file))}else{data.imageUrl=S.questions.find(q=>q.id===f.dataset.id)?.imageUrl||""}await api("saveQuestion",{id:f.dataset.id,data});closeQ();await refresh();msg("Question saved to Google Sheets.")}catch(err){msg(err.message)}};
-$("questionRows").addEventListener("click",async e=>{let a=e.target.closest("[data-qedit]"),d=e.target.closest("[data-qdel]");if(a)openQ(S.questions.find(x=>x.id===a.dataset.qedit));if(d&&confirm("Delete this question?")){try{await api("deleteQuestion",{id:d.dataset.qdel});await refresh();msg("Question deleted")}catch(err){msg(err.message)}}});
-function downloadExcel(rows,name){if(!window.XLSX){msg("Excel library did not load. Check internet connection.");return}let ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Questions");XLSX.writeFile(wb,name)}
-const template=[{type:"MCQ",text:"Example question",options:"Option A | Option B | Option C | Option D",answer:"A",subject:"Subject name",class:"Class name",chapter:"Chapter name",topic:"",marks:1,difficulty:"Easy",sourceType:"Board",board:"Dhaka",year:2024,language:"Bangla",tags:"sample",imageUrl:""}];
-$("templateBtn").onclick=()=>downloadExcel(template,"QuestionBankPro_Excel_Template.xlsx");
-$("importBtn").onclick=()=>$("excelFile").click();
-$("excelFile").onchange=async e=>{let file=e.target.files[0];if(!file)return;try{let workbook=XLSX.read(await file.arrayBuffer(),{type:"array"});let data=XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);if(!data.length)throw Error("Excel file has no rows.");if(!confirm(`${data.length} rows found. Import these questions? Required: type, text, subject, chapter. Subject/chapter names must already exist.`))return;let rows=data.map(x=>({type:x.type||"MCQ",text:x.text||x.question||"",subject: x.subject||"",class:x.class||"",chapter:x.chapter||"",topic:x.topic||"",marks:x.marks||1,difficulty:x.difficulty||"Medium",sourceType:x.sourceType||x.source||"Own",board:x.board||"",year:x.year||"",language:x.language||"Both",tags:x.tags||"",options:String(x.options||"").split("|").map((t,i)=>({text:t.trim(),correct:String(x.answer||"").toUpperCase()===String.fromCharCode(65+i)})).filter(o=>o.text),imageUrl:x.imageUrl||""}));let imported=0,failed=0,allErrors=[];for(let i=0;i<rows.length;i+=30){let result=await api("bulkImport",{rows:rows.slice(i,i+30)});imported+=result.imported||0;failed+=result.failed||0;allErrors.push(...(result.errors||[]));}await refresh();msg(`Imported ${imported} questions. ${failed} failed.`);if(allErrors.length)alert(allErrors.slice(0,15).join("\\n"));}catch(err){msg(err.message)}finally{e.target.value=""}};
-$("exportBtn").onclick=()=>downloadExcel(filtered().map(x=>({...x,subject:subj(x.subjectId),chapter:chap(x.chapterId)})),"QuestionBankPro_Questions.xlsx");
-$("backupAll").onclick=()=>downloadExcel(S.questions.map(x=>({...x,subject:subj(x.subjectId),chapter:chap(x.chapterId)})),"QuestionBankPro_Backup.xlsx");
 
-function renderSetup(){let tab=S.tab,labels={subjects:["SUBJECT","CODE","LANGUAGE"],classes:["CLASS","LEVEL","GROUP"],chapters:["CHAPTER","SUBJECT","CLASS","NUMBER"],topics:["TOPIC","CHAPTER"]};$("setupTitle").textContent=tab[0].toUpperCase()+tab.slice(1);$("setupHead").innerHTML="<tr>"+labels[tab].map(x=>`<th>${x}</th>`).join("")+"<th>ACTIONS</th></tr>";let list=S[tab]||[];$("setupRows").innerHTML=list.map(x=>{let vals=tab==="subjects"?[x.name,x.code,x.language]:tab==="classes"?[x.name,x.level,x.group]:tab==="chapters"?[x.name,subj(x.subjectId),clss(x.classId),x.number]:[x.name,chap(x.chapterId)];return `<tr>${vals.map(v=>`<td>${esc(v||"—")}</td>`).join("")}<td><button class="actionbtn" data-aedit="${tab}:${x.id}">Edit</button><button class="actionbtn" data-adel="${tab}:${x.id}">Delete</button></td></tr>`}).join("");$("setupEmpty").classList.toggle("hidden",list.length>0)}
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));renderSetup()});
-function openAcademic(tab,item=null){let x=item||{},fields="",title=tab.slice(0,-1);if(tab==="subjects")fields=formField("Subject name","name",x.name||"")+formField("Code","code",x.code||"")+formField("Language","language",x.language||"Both");if(tab==="classes")fields=formField("Class name","name",x.name||"")+formField("Level","level",x.level||"")+formField("Group","group",x.group||"");if(tab==="chapters")fields=formField("Chapter name","name",x.name||"")+formField("Subject","subjectId",x.subjectId||"","",false,S.subjects.map(a=>({value:a.id,label:a.name})))+formField("Class","classId",x.classId||"","",false,S.classes.map(a=>({value:a.id,label:a.name})))+formField("Chapter number","number",x.number||"","number");if(tab==="topics")fields=formField("Topic name","name",x.name||"")+formField("Chapter","chapterId",x.chapterId||"","",false,S.chapters.map(a=>({value:a.id,label:a.name})));$("academicModalTitle").textContent=(item?"Edit ":"Add ")+title;$("academicFields").innerHTML=fields;$("academicForm").dataset.tab=tab;$("academicForm").dataset.id=x.id||"";$("academicModal").classList.remove("hidden")}
-$("addAcademic").onclick=()=>openAcademic(S.tab);$("closeAcademic").onclick=$("cancelAcademic").onclick=()=>$("academicModal").classList.add("hidden");
-$("setupRows").addEventListener("click",e=>{let a=e.target.closest("[data-aedit]"),d=e.target.closest("[data-adel]");if(a){let [t,id]=a.dataset.aedit.split(":");openAcademic(t,S[t].find(x=>x.id===id))}if(d){let [t,id]=d.dataset.adel.split(":");if(confirm("Delete this record?"))api("deleteAcademic",{entity:t,id}).then(refresh).catch(x=>msg(x.message))}});
-$("academicForm").onsubmit=async e=>{e.preventDefault();let f=e.currentTarget,data=Object.fromEntries(new FormData(f).entries());try{await api("saveAcademic",{entity:f.dataset.tab,id:f.dataset.id,data});$("academicModal").classList.add("hidden");await refresh();msg("Saved")}catch(err){msg(err.message)}};
+function setLoading(on) {
+  $("globalLoader").classList.toggle("hidden", !on);
+}
 
-function renderPaperSelectors(){setOptions($("pSubject"),S.subjects,"Select subject");setOptions($("pClass"),S.classes,"Select class");}
-function addRule(chapterId="",pct=0){let row=document.createElement("div");row.className="rule";row.innerHTML=`<select class="rule-chapter"><option value="">Select chapter</option>${S.chapters.map(c=>`<option value="${c.id}" ${c.id===chapterId?"selected":""}>${esc(c.name)}</option>`).join("")}</select><input class="rule-pct" type="number" min="0" max="100" value="${pct}" placeholder="%"><button type="button" title="Remove">×</button>`;row.querySelector("button").onclick=()=>row.remove();$("chapterRules").appendChild(row)}
-$("addChapterRule").onclick=()=>addRule();
-function shuffle(a){let x=[...a];for(let i=x.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[x[i],x[j]]=[x[j],x[i]]}return x}
-function weightedPick(pool,count){return shuffle(pool).slice(0,count)}
-function generatePaper(){let subjectId=$("pSubject").value,classId=$("pClass").value;if(!subjectId){msg("Select a subject first.");return}let typeRows=[...$("typeSelection").querySelectorAll(".selrow")].filter(r=>r.querySelector("input[type=checkbox]").checked).map(r=>({type:r.querySelector("input[type=checkbox]").value,marks:Number(r.querySelector("[data-type-marks]").value)||0}));let target=typeRows.reduce((a,b)=>a+b.marks,0);if(!target){msg("Set marks for at least one question type.");return}
-let rules=[...document.querySelectorAll(".rule")].map(r=>({id:r.querySelector(".rule-chapter").value,pct:Number(r.querySelector(".rule-pct").value)||0})).filter(x=>x.id);let rsum=rules.reduce((a,b)=>a+b.pct,0);let easy=Number($("easyPct").value)||0,med=Number($("mediumPct").value)||0,hard=Number($("hardPct").value)||0,dtotal=easy+med+hard;if(!dtotal){msg("Difficulty percentages cannot all be zero.");return}
-let pool=S.questions.filter(q=>q.subjectId===subjectId&&(!classId||!q.classId||q.classId===classId)&&(!$("pSource").value||q.sourceType===$("pSource").value)&&(!$("pYear").value||String(q.year)===$("pYear").value));
-let selected=[];typeRows.forEach(t=>{let byType=pool.filter(q=>q.type===t.type);let count=Math.max(1,Math.round(t.marks/Math.max(1,Number(byType[0]?.marks||1))));let candidates=[];
- if(rules.length){rules.forEach(rule=>{let portion=rsum?rule.pct/rsum:1/rules.length;let n=Math.max(0,Math.round(count*portion));let chapterPool=byType.filter(q=>q.chapterId===rule.id);let ds=[{k:"Easy",p:easy/dtotal},{k:"Medium",p:med/dtotal},{k:"Hard",p:hard/dtotal}];ds.forEach(d=>{let nD=Math.round(n*d.p);candidates.push(...weightedPick(chapterPool.filter(q=>q.difficulty===d.k),nD))});if(candidates.length<count)candidates.push(...weightedPick(chapterPool,count-candidates.length))})}
- else {let ds=[{k:"Easy",p:easy/dtotal},{k:"Medium",p:med/dtotal},{k:"Hard",p:hard/dtotal}];ds.forEach(d=>candidates.push(...weightedPick(byType.filter(q=>q.difficulty===d.k),Math.round(count*d.p))))}
- candidates=shuffle([...new Map(candidates.map(q=>[q.id,q])).values()]);if(candidates.length<count)candidates.push(...weightedPick(byType.filter(q=>!candidates.some(z=>z.id===q.id)),count-candidates.length));selected.push(...candidates.slice(0,count).map(q=>({...q,section:t.type})))});
-S.paperQuestions=selected;S.paperTitle=$("pExam").value||"Examination";renderPaper();let actual=selected.reduce((n,q)=>n+Number(q.marks||1),0);msg(`Selected ${selected.length} questions. Selected marks: ${actual}. Target marks: ${target}.`)}
-$("generate").onclick=generatePaper;
-function renderPaper(){let col=Number($("paperColumns").value)||2,align=$("paperAlign").value,font=$("paperFont").value;let html=`<div class="paperhead"><h2>${esc($("pInstitution").value||"Institution")}</h2><p>${esc($("pExam").value||"Examination")}</p><p>Class: ${esc(clss($("pClass").value))}　 Subject: ${esc(subj($("pSubject").value))}</p><p>Time: ${esc($("pTime").value)}　 Full Marks: ${esc($("pMarks").value)}</p></div><div class="paperbody" style="column-count:${col};text-align:${align};font-size:${font}px">`;let last="";S.paperQuestions.forEach((q,i)=>{if(q.section!==last){last=q.section;html+=`<div class="sectionhead">${esc(last)}</div>`}html+=`<div class="qblock"><span class="qtitle">${i+1}. ${esc(q.text)}</span> <small>(${esc(q.marks||1)})</small>${q.imageUrl?`<img src="${esc(q.imageUrl)}">`:""}${q.options?.length?`<div class="opts">${q.options.map((o,j)=>`(${String.fromCharCode(65+j)}) ${esc(o.text)}`).join("　 ")}</div>`:""}</div>`});html+="</div>";$("paperPreview").innerHTML=html}
-["paperColumns","paperAlign","paperFont"].forEach(id=>$(id).onchange=()=>S.paperQuestions.length&&renderPaper());
-$("collapseAll").onclick=()=>document.querySelectorAll(".sectionhead").forEach(h=>{let n=h.nextElementSibling;while(n&&!n.classList.contains("sectionhead")){n.classList.add("hidden");n=n.nextElementSibling}h.style.cursor="pointer";h.onclick=()=>{let x=h.nextElementSibling;while(x&&!x.classList.contains("sectionhead")){x.classList.toggle("hidden");x=x.nextElementSibling}}});
-$("expandAll").onclick=()=>document.querySelectorAll(".qblock").forEach(x=>x.classList.remove("hidden"));
-$("printPaper").onclick=()=>{if(!S.paperQuestions.length){msg("Generate a paper first.");return}let w=window.open("","_blank");w.document.write(`<html><head><title>Question Paper</title><style>body{font-family:Arial,sans-serif;padding:20px}.paperhead{text-align:center;border-bottom:1px solid #555;padding-bottom:10px}.paperbody{column-gap:25px}.qblock{break-inside:avoid;margin:0 0 12px;line-height:1.5}.sectionhead{font-weight:bold;background:#eee;padding:5px;margin:10px 0}img{max-width:100%;max-height:150px}</style></head><body>${$("paperPreview").innerHTML}</body></html>`);w.document.close();w.focus();w.print()};
-$("savePaper").onclick=async()=>{if(!S.paperQuestions.length)return msg("Generate a paper first.");try{await api("savePaper",{title:$("pExam").value||"Untitled Paper",subjectId:$("pSubject").value,classId:$("pClass").value,fullMarks:$("pMarks").value,items:S.paperQuestions.map((q,i)=>({questionId:q.id,order:i+1,marks:q.marks||1}))});await refresh();msg("Paper saved in PaperHistory.")}catch(e){msg(e.message)}};
+function renderMath(el = document.body) {
+  if (window.renderMathInElement) {
+    try {
+      window.renderMathInElement(el, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false
+      });
+    } catch (_) {}
+  }
+}
 
-$("lang").onclick=()=>{S.lang=S.lang==="en"?"bn":"en";localStorage.setItem("qbp_lang",S.lang);document.body.classList.toggle("bn",S.lang==="bn");document.querySelectorAll("[data-en][data-bn]").forEach(x=>x.textContent=x.dataset[S.lang]);$("lang").textContent=S.lang==="en"?"বাংলা":"English"};
-$("saveUrl").onclick=()=>{S.api=$("apiUrl").value.trim();localStorage.setItem("qbp_api",S.api);msg("API URL saved in this browser.")};
-$("testUrl").onclick=async()=>{S.api=$("apiUrl").value.trim();localStorage.setItem("qbp_api",S.api);await refresh()};
-$("year").textContent=new Date().getFullYear();$("apiUrl").value=S.api;
-if(S.api)refresh();else conn(false,"Not connected");
+function api(action, data = {}) {
+  setLoading(true);
+  return new Promise((resolve, reject) => {
+    if (!S.api) {
+      setLoading(false);
+      return reject(new Error("Settings থেকে Google Apps Script /exec URL যুক্ত করুন।"));
+    }
+    const cb = "qbp_" + Date.now() + "_" + Math.floor(Math.random() * 99999);
+    const script = document.createElement("script");
+    const payload = encodeURIComponent(JSON.stringify({ action, ...data }));
+    const timer = setTimeout(() => {
+      clean();
+      reject(new Error("API timeout। Apps Script deployment access 'Anyone' আছে কি না পরীক্ষা করুন।"));
+    }, 30000);
+
+    function clean() {
+      clearTimeout(timer);
+      setLoading(false);
+      delete window[cb];
+      script.remove();
+    }
+
+    window[cb] = r => {
+      clean();
+      r?.ok ? resolve(r) : reject(new Error(r?.error || "API error"));
+    };
+    script.onerror = () => {
+      clean();
+      reject(new Error("Apps Script API-তে সংযোগ করা যায়নি।"));
+    };
+    script.src = S.api + (S.api.includes("?") ? "&" : "?") + "payload=" + payload + "&callback=" + cb;
+    document.body.appendChild(script);
+  });
+}
+
+function conn(ok, t) {
+  $("status").textContent = t;
+  $("status").classList.toggle("ok", ok);
+  $("sideStatus").textContent = ok ? "সংযুক্ত (Connected)" : "সংযুক্ত নয়";
+}
+
+async function refresh() {
+  if (!S.api) {
+    conn(false, "সংযুক্ত নয়");
+    return false;
+  }
+  try {
+    const r = await api("bootstrap");
+    Object.assign(S, r.data);
+    renderAll();
+    conn(true, "Google Sheets সংযুক্ত");
+    $("sideCounts").textContent = `${S.questions.length} প্রশ্ন • ${S.classes.length} শ্রেণি`;
+    $("connectMsg").textContent = `সফলভাবে সংযুক্ত (v${r.version || "3.0"})। মোট ${S.questions.length}টি প্রশ্ন লোড হয়েছে।`;
+    return true;
+  } catch (e) {
+    conn(false, "সংযোগ ব্যর্থ");
+    $("connectMsg").textContent = e.message;
+    msg(e.message);
+    return false;
+  }
+}
+
+function nav(v) {
+  document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
+  $("view-" + v).classList.add("active");
+  document.querySelectorAll(".nav").forEach(x => x.classList.toggle("active", x.dataset.view === v));
+  const titles = {
+    dashboard: "ড্যাশবোর্ড",
+    entry: "প্রশ্ন যুক্ত ও বাল্ক আপলোড",
+    bank: "প্রশ্ন ব্যাংক",
+    paper: "প্রশ্নপত্র তৈরি",
+    setup: "একাডেমিক সেটআপ",
+    settings: "সেটিংস ও ব্যাকআপ"
+  };
+  $("crumb").textContent = titles[v] || v;
+  $("sidebar").classList.remove("open");
+  if (v === "paper") renderPaperSelectors();
+}
+
+document.querySelectorAll("[data-view]").forEach(x => (x.onclick = () => nav(x.dataset.view)));
+document.querySelectorAll("[data-goto]").forEach(x => (x.onclick = () => nav(x.dataset.goto)));
+$("menu").onclick = () => $("sidebar").classList.toggle("open");
+$("refreshBtn").onclick = () => refresh();
+
+function renderAll() {
+  renderStats();
+  renderDrilldown();
+  renderRecent();
+  renderFilters();
+  renderBank();
+  renderSetup();
+  renderUploadLogs();
+}
+
+/* 1. DASHBOARD KPI & DYNAMIC DRILLDOWN */
+function renderStats() {
+  $("sQuestions").textContent = S.questions.length;
+  $("sClasses").textContent = S.classes.length;
+  $("sSubjects").textContent = S.subjects.length;
+  $("sChapters").textContent = S.chapters.length;
+  $("sMCQ").textContent = S.questions.filter(q => q.type === "MCQ").length;
+  $("sCQ").textContent = S.questions.filter(q => q.type === "CQ").length;
+  $("sSQ").textContent = S.questions.filter(q => q.type === "Short Question").length;
+  $("sBroad").textContent = S.questions.filter(q => q.type === "Broad Question").length;
+  $("sImage").textContent = S.questions.filter(q => q.type === "Image-based Question" || q.imageUrl).length;
+}
+
+function renderDrilldown() {
+  const { classId, subjectId, chapterId, type } = S.drill;
+  const crumb = $("drillBreadcrumb");
+  let crumbsHtml = `<button class="chip-btn ${!classId ? "active" : ""}" onclick="resetDrill()">সব শ্রেণি</button>`;
+  if (classId) crumbsHtml += `<span>›</span><button class="chip-btn ${!subjectId ? "active" : ""}" onclick="setDrillClass('${classId}')">${esc(clsName(classId))}</button>`;
+  if (subjectId) crumbsHtml += `<span>›</span><button class="chip-btn ${!chapterId ? "active" : ""}" onclick="setDrillSubject('${subjectId}')">${esc(subjName(subjectId))}</button>`;
+  if (chapterId) crumbsHtml += `<span>›</span><button class="chip-btn ${!type ? "active" : ""}" onclick="setDrillChapter('${chapterId}')">${esc(chapName(chapterId))}</button>`;
+  if (type) crumbsHtml += `<span>›</span><button class="chip-btn active">${esc(type)}</button>`;
+  crumb.innerHTML = crumbsHtml;
+
+  const box = $("drillContent");
+  if (!classId) {
+    if (!S.classes.length) {
+      box.innerHTML = `<div class="empty">কোনো শ্রেণি তৈরি করা নেই। Academic Setup থেকে শ্রেণি যুক্ত করুন।</div>`;
+      return;
+    }
+    box.innerHTML = S.classes.map(c => {
+      const qCount = S.questions.filter(q => String(q.classId) === String(c.id)).length;
+      const subCount = S.subjects.filter(s => String(s.classId) === String(c.id) || !s.classId).length;
+      return `<div class="drill-card" onclick="setDrillClass('${c.id}')">
+        <div><b>🎓 ${esc(c.name)}</b><small>${esc(c.level || "Academic")} ${c.group ? "• " + esc(c.group) : ""}</small></div>
+        <span class="dc-count">${qCount}টি প্রশ্ন • ${subCount} বিষয়</span>
+      </div>`;
+    }).join("");
+  } else if (!subjectId) {
+    const subs = S.subjects.filter(s => !s.classId || String(s.classId) === String(classId));
+    box.innerHTML = subs.length
+      ? subs.map(s => {
+          const cnt = S.questions.filter(q => String(q.classId) === String(classId) && String(q.subjectId) === String(s.id)).length;
+          return `<div class="drill-card" onclick="setDrillSubject('${s.id}')">
+            <div><b>📘 ${esc(s.name)}</b><small>কোড: ${esc(s.code || "—")}</small></div>
+            <span class="dc-count">${cnt}টি প্রশ্ন</span>
+          </div>`;
+        }).join("")
+      : `<div class="empty">এই শ্রেণিতে কোনো বিষয় পাওয়া যায়নি।</div>`;
+  } else if (!chapterId) {
+    const chaps = S.chapters.filter(ch => String(ch.subjectId) === String(subjectId) && (!ch.classId || String(ch.classId) === String(classId)));
+    box.innerHTML = chaps.length
+      ? chaps.map(ch => {
+          const cnt = S.questions.filter(q => String(q.chapterId) === String(ch.id)).length;
+          return `<div class="drill-card" onclick="setDrillChapter('${ch.id}')">
+            <div><b>📑 অধ্যায় ${esc(ch.number || "")}: ${esc(ch.name)}</b><small>${esc(subjName(subjectId))}</small></div>
+            <span class="dc-count">${cnt}টি প্রশ্ন</span>
+          </div>`;
+        }).join("")
+      : `<div class="empty">এই বিষয়ে কোনো অধ্যায় পাওয়া যায়নি।</div>`;
+  } else if (!type) {
+    box.innerHTML = TYPES.map(t => {
+      const cnt = S.questions.filter(q => String(q.chapterId) === String(chapterId) && q.type === t).length;
+      return `<div class="drill-card" onclick="setDrillType('${t}')">
+        <div><b>📌 ${esc(t)}</b><small>${esc(chapName(chapterId))}</small></div>
+        <span class="dc-count">${cnt}টি প্রশ্ন</span>
+      </div>`;
+    }).join("");
+  } else {
+    const qs = S.questions.filter(q => String(q.chapterId) === String(chapterId) && q.type === type);
+    box.style.display = "block";
+    box.innerHTML = qs.length
+      ? qs.map((q, idx) => `<div class="recent-item" style="margin-bottom:8px">
+          <div><b>${idx + 1}. ${esc(q.text)}</b><small>নম্বর: ${q.marks || 1} • মান: ${esc(q.difficulty || "Medium")} • বোর্ড: ${esc(q.board || "—")}</small></div>
+          <button class="actionbtn" onclick="openViewQ('${q.id}')">দেখুন</button>
+        </div>`).join("")
+      : `<div class="empty">এই ক্যাটাগরিতে কোনো প্রশ্ন নেই।</div>`;
+    return;
+  }
+  box.style.display = "grid";
+}
+
+window.resetDrill = () => { S.drill = { classId: null, subjectId: null, chapterId: null, type: null }; renderDrilldown(); };
+window.setDrillClass = id => { S.drill = { classId: id, subjectId: null, chapterId: null, type: null }; renderDrilldown(); };
+window.setDrillSubject = id => { S.drill.subjectId = id; S.drill.chapterId = null; S.drill.type = null; renderDrilldown(); };
+window.setDrillChapter = id => { S.drill.chapterId = id; S.drill.type = null; renderDrilldown(); };
+window.setDrillType = t => { S.drill.type = t; renderDrilldown(); };
+
+function renderRecent() {
+  const rq = S.questions.slice(-6).reverse();
+  $("recentQuestionsList").innerHTML = rq.length
+    ? rq.map(q => `<div class="recent-item">
+        <div><b>${esc(q.text).slice(0, 95)}</b><small>${esc(q.type)} • ${esc(clsName(q.classId))} • ${esc(subjName(q.subjectId))}</small></div>
+        <span class="badge">${q.marks || 1} নম্বর</span>
+      </div>`).join("")
+    : `<div class="empty">এখনো কোনো প্রশ্ন যুক্ত করা হয়নি।</div>`;
+
+  const rp = S.papers.slice(-6).reverse();
+  $("recentPapersList").innerHTML = rp.length
+    ? rp.map(p => `<div class="recent-item">
+        <div><b>${esc(p.title)}</b><small>${esc(clsName(p.classId))} • ${esc(subjName(p.subjectId))} • পূর্ণমান: ${esc(p.fullMarks || "—")}</small></div>
+        <small>${String(p.createdAt || "").slice(0, 10)}</small>
+      </div>`).join("")
+    : `<div class="empty">এখনো কোনো প্রশ্নপত্র সংরক্ষণ করা হয়নি।</div>`;
+}
+
+/* 2. SEPARATE BULK EXCEL TEMPLATES & UPLOAD WITH PREVIEW */
+const TEMPLATES = {
+  MCQ: [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "১ ফ্যারাডে সমান কত কুলম্ব?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Correct Answer": "A", Explanation: "1 mole electron = 96500 C", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "faraday" }],
+  CQ: [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Galvanic Cell", "Main Question": "Zn(s) | Zn2+(aq) || Cu2+(aq) | Cu(s) কোষটি লক্ষ্য কর।", "Sub Question A": "তড়িৎদ্বার বিভব কী?", "Sub Question B": "লবণ সেতুর ভূমিকা লেখ।", "Sub Question C": "কোষটির EMF নির্ণয় কর।", "Sub Question D": "বিক্রিয়াটি স্বতঃস্ফূর্ত হবে কি না বিশ্লেষণ কর।", Marks: 10, Difficulty: "Medium", Board: "Chattogram", Year: 2023, Source: "Board Questions", Language: "Bangla", Tags: "galvanic" }],
+  "Short Question": [{ Class: "Class 10", Subject: "Physics", Chapter: "Motion", Topic: "Acceleration", Question: "ত্বরণ কাকে বলে? এর একক ও মাত্রা লেখ।", Marks: 2, Difficulty: "Easy", Board: "Rajshahi", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "motion" }],
+  "Broad Question": [{ Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "বেনজিনের নাইট্রেশন বিক্রিয়ার কৌশল বর্ণনা কর।", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "Bangla", Tags: "organic" }],
+  "Image-based Question": [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram" }]
+};
+
+document.querySelectorAll("[data-dl-tpl]").forEach(btn => {
+  btn.onclick = () => {
+    const t = btn.dataset.dlTpl;
+    if (!window.XLSX) return msg("SheetJS লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।");
+    const ws = XLSX.utils.json_to_sheet(TEMPLATES[t]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Questions");
+    XLSX.writeFile(wb, `QuestionBankPro_${t.replace(/\s+/g, "_")}_Template.xlsx`);
+  };
+});
+
+document.querySelectorAll("[data-ul-tpl]").forEach(btn => {
+  btn.onclick = () => {
+    S.pendingBulk.type = btn.dataset.ulTpl;
+    $("typedExcelInput").click();
+  };
+});
+
+$("typedExcelInput").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+    if (!raw.length) throw new Error("Excel ফাইলটি খালি।");
+
+    const qType = S.pendingBulk.type;
+    const mapped = raw.map(r => {
+      const base = {
+        type: r.Type || r.type || qType,
+        class: r.Class || r.class || "",
+        subject: r.Subject || r.subject || "",
+        chapter: r.Chapter || r.chapter || "",
+        topic: r.Topic || r.topic || "",
+        text: r.Question || r.question || r["Main Question"] || r.text || "",
+        marks: r.Marks || r.marks || (qType === "CQ" ? 10 : qType === "Broad Question" ? 5 : qType === "Short Question" ? 2 : 1),
+        difficulty: r.Difficulty || r.difficulty || "Medium",
+        board: r.Board || r.board || "",
+        year: r.Year || r.year || "",
+        sourceType: r.Source || r.source || r.sourceType || "Own Questions",
+        language: r.Language || r.language || "Bangla",
+        tags: r.Tags || r.tags || "",
+        explanation: r.Explanation || r.explanation || "",
+        imageUrl: r["Image URL"] || r.imageUrl || "",
+        imageCaption: r["Image Caption"] || r.imageCaption || ""
+      };
+      if (qType === "MCQ" || r["Option A"]) {
+        const ans = String(r["Correct Answer"] || r.answer || "").trim().toUpperCase();
+        base.options = ["A", "B", "C", "D"]
+          .map(ltr => ({ text: String(r["Option " + ltr] || "").trim(), correct: ans === ltr }))
+          .filter(o => o.text);
+      }
+      if (qType === "CQ" || r["Sub Question A"]) {
+        base.subQuestions = ["A", "B", "C", "D"]
+          .map((ltr, idx) => ({ label: ["ক", "খ", "গ", "ঘ"][idx], text: String(r["Sub Question " + ltr] || "").trim(), marks: idx + 1 }))
+          .filter(sq => sq.text);
+      }
+      return base;
+    });
+
+    S.pendingBulk = { rows: mapped, type: qType, fileName: file.name };
+    renderBulkPreview();
+  } catch (err) {
+    msg(err.message);
+  } finally {
+    e.target.value = "";
+  }
+};
+
+function renderBulkPreview() {
+  const { rows, type, fileName } = S.pendingBulk;
+  $("bulkPreviewArea").classList.remove("hidden");
+  $("bulkSummaryReport").classList.add("hidden");
+  $("bulkProgressWrap").classList.add("hidden");
+  $("bpTitle").textContent = `প্রিভিউ: ${fileName} (${type})`;
+  $("bpSubtitle").textContent = `মোট ${rows.length}টি সারি পাওয়া গেছে। যাচাই করে ইমপোর্ট বাটনে ক্লিক করুন।`;
+  $("bpHead").innerHTML = `<tr><th>#</th><th>Class</th><th>Subject</th><th>Chapter</th><th>Question</th><th>Marks</th><th>Difficulty</th></tr>`;
+  $("bpBody").innerHTML = rows.slice(0, 50).map((r, i) => `<tr>
+    <td>${i + 1}</td><td>${esc(r.class)}</td><td>${esc(r.subject)}</td><td>${esc(r.chapter)}</td>
+    <td>${esc(r.text).slice(0, 120)}</td><td>${esc(r.marks)}</td><td>${esc(r.difficulty)}</td>
+  </tr>`).join("");
+}
+
+$("cancelBulkBtn").onclick = () => $("bulkPreviewArea").classList.add("hidden");
+
+$("confirmBulkBtn").onclick = async () => {
+  const { rows, type, fileName } = S.pendingBulk;
+  if (!rows.length) return;
+  $("bulkProgressWrap").classList.remove("hidden");
+  $("confirmBulkBtn").disabled = true;
+
+  let imported = 0, failed = 0, duplicates = 0, allErrors = [];
+  const batchSize = 35;
+
+  try {
+    for (let i = 0; i < rows.length; i += batchSize) {
+      const batch = rows.slice(i, i + batchSize);
+      const isLastBatch = i + batchSize >= rows.length;
+      const pct = Math.min(100, Math.round(((i + batch.length) / rows.length) * 100));
+      $("bulkProgressFill").style.width = pct + "%";
+      $("bulkProgressText").textContent = `আপলোড হচ্ছে: ${i + batch.length} / ${rows.length} (${pct}%)`;
+
+      const res = await api("bulkImport", {
+        rows: batch,
+        meta: {
+          fileName,
+          defaultType: type,
+          offset: i,
+          totalRows: rows.length,
+          prevImported: imported,
+          prevFailed: failed,
+          prevDuplicates: duplicates,
+          isLastBatch
+        }
+      });
+      imported += res.imported || 0;
+      failed += res.failed || 0;
+      duplicates += res.duplicates || 0;
+      allErrors.push(...(res.errors || []));
+    }
+
+    $("bulkSummaryReport").classList.remove("hidden");
+    $("bulkSummaryReport").innerHTML = `
+      <b>✅ বাল্ক ইমপোর্ট সম্পন্ন হয়েছে:</b><br>
+      • মোট সারি (Total Rows): <b>${rows.length}</b> | সফল (Imported): <b style="color:#059669">${imported}</b> | ডুপ্লিকেট: <b style="color:#d97706">${duplicates}</b> | ব্যর্থ (Failed): <b style="color:#dc2626">${failed}</b>
+      ${allErrors.length ? `<div style="margin-top:6px;color:#b91c1c;font-size:12px"><b>ত্রুটিসমূহ:</b> ${esc(allErrors.slice(0, 10).join(" | "))}</div>` : ""}
+    `;
+    await refresh();
+    msg(`সফলভাবে ${imported}টি প্রশ্ন ইমপোর্ট হয়েছে!`);
+  } catch (err) {
+    msg(err.message);
+  } finally {
+    $("confirmBulkBtn").disabled = false;
+  }
+};
+
+/* 3. RICH QUESTION EDITOR (WITH MATH LATEX & IMAGE EDITOR) */
+document.querySelectorAll("[data-open-entry]").forEach(btn => {
+  btn.onclick = () => openQ(null, btn.dataset.openEntry);
+});
+$("newQuestion").onclick = () => openQ(null, "MCQ");
+
+function openQ(item = null, defaultType = "MCQ") {
+  const x = item || {};
+  const qType = x.type || defaultType;
+  const subQs = Array.isArray(x.subQuestions) ? x.subQuestions : [];
+  const getSub = idx => subQs[idx]?.text || "";
+
+  $("modalTitle").textContent = item ? "প্রশ্ন সম্পাদনা করুন (Edit Question)" : `নতুন ${qType} যুক্ত করুন`;
+  $("questionForm").dataset.id = x.id || "";
+
+  $("questionFields").innerHTML = `
+    <div class="qformgrid">
+      <div class="formgroup"><label>প্রশ্নের ধরন (Question Type)</label>
+        <select name="type" id="qTypeSelect" required>
+          ${TYPES.map(t => `<option value="${t}" ${qType === t ? "selected" : ""}>${t}</option>`).join("")}
+        </select>
+      </div>
+      <div class="formgroup"><label>শ্রেণি (Class)</label>
+        <select name="classId" id="qClassSelect"><option value="">শ্রেণি নির্বাচন করুন</option>
+          ${S.classes.map(c => `<option value="${c.id}" ${String(x.classId) === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="formgroup"><label>বিষয় (Subject) *</label>
+        <select name="subjectId" id="qSubjSelect" required><option value="">বিষয় নির্বাচন করুন</option>
+          ${S.subjects.map(s => `<option value="${s.id}" ${String(x.subjectId) === String(s.id) ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="formgroup"><label>অধ্যায় (Chapter)</label>
+        <select name="chapterId" id="qChapSelect"><option value="">অধ্যায় নির্বাচন করুন</option>
+          ${S.chapters.map(ch => `<option value="${ch.id}" ${String(x.chapterId) === String(ch.id) ? "selected" : ""}>${esc(ch.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="formgroup"><label>টপিক (Topic)</label>
+        <select name="topicId" id="qTopicSelect"><option value="">টপিক (ঐচ্ছিক)</option>
+          ${S.topics.map(tp => `<option value="${tp.id}" ${String(x.topicId) === String(tp.id) ? "selected" : ""}>${esc(tp.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="formgroup"><label>নম্বর (Marks)</label><input name="marks" type="number" step="0.5" value="${esc(x.marks || (qType === "CQ" ? 10 : 1))}"></div>
+      <div class="formgroup"><label>কঠিনতার মান (Difficulty)</label>
+        <select name="difficulty">
+          ${["Easy", "Medium", "Hard"].map(d => `<option ${x.difficulty === d ? "selected" : ""}>${d}</option>`).join("")}
+        </select>
+      </div>
+      <div class="formgroup"><label>প্রশ্নের উৎস (Source)</label>
+        <select name="sourceType">
+          ${["Own Questions", "Board Questions", "School Questions", "College Questions", "Model Test Questions", "Admission Questions"].map(s => `<option ${x.sourceType === s ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
+      </div>
+      <div class="formgroup"><label>বোর্ড / প্রতিষ্ঠানের নাম</label><input name="board" value="${esc(x.board || "")}" placeholder="যেমন: Dhaka / Faujdarhat Cadet College"></div>
+      <div class="formgroup"><label>পরীক্ষার সাল (Year)</label><input name="year" type="number" value="${esc(x.year || "")}" placeholder="2024"></div>
+      <div class="formgroup"><label>ভাষা (Language)</label>
+        <select name="language">
+          ${["Bangla", "English", "Both"].map(l => `<option ${x.language === l ? "selected" : ""}>${l}</option>`).join("")}
+        </select>
+      </div>
+      <div class="formgroup"><label>ট্যাগ (Tags)</label><input name="tags" value="${esc(x.tags || "")}" placeholder="faraday, cell, organic"></div>
+
+      <!-- RICH TEXT & MATH EDITOR -->
+      <div class="formgroup wide">
+        <label>প্রশ্ন / উদ্দীপক (Question Text — LaTeX Math সাপোর্টেড, যেমন: $H_2SO_4$, $\\frac{a}{b}$)</label>
+        <div class="editor-toolbar">
+          <button type="button" class="tb-btn" data-wrap="**"><b>B</b></button>
+          <button type="button" class="tb-btn" data-wrap="*"><i>I</i></button>
+          <button type="button" class="tb-btn" data-insert="^{2}">x²</button>
+          <button type="button" class="tb-btn" data-insert="_{2}">x₂</button>
+          <button type="button" class="tb-btn" data-insert="$\\frac{a}{b}$">Fraction</button>
+          <button type="button" class="tb-btn" data-insert="$\\sqrt{x}$">√ Root</button>
+          <button type="button" class="tb-btn" data-insert="$\\sqrt[3]{x}$">∛ Cube</button>
+          <button type="button" class="tb-btn" data-insert="$\\int_{a}^{b} f(x)dx$">∫ Int</button>
+          <button type="button" class="tb-btn" data-insert="$\\frac{d}{dx}$">d/dx</button>
+          <button type="button" class="tb-btn" data-insert="$\\sum_{i=1}^{n}$">∑ Sum</button>
+          <button type="button" class="tb-btn" data-insert="$\\alpha, \\beta, \\theta, \\Delta, \\pi$">α β θ</button>
+          <button type="button" class="tb-btn" data-insert="$\\rightarrow$">→</button>
+          <button type="button" class="tb-btn" data-insert="$\\rightleftharpoons$">⇌</button>
+        </div>
+        <textarea name="text" id="qTextArea" required placeholder="এখানে প্রশ্ন বা উদ্দীপক লিখুন...">${esc(x.text || "")}</textarea>
+        <div class="math-panel">
+          <small style="font-weight:700;color:#475569">লাইভ প্রিভিউ (Math & Formatting Preview):</small>
+          <div id="mathLivePreview" class="math-live-box">${esc(x.text || "")}</div>
+        </div>
+      </div>
+
+      <!-- MCQ OPTIONS -->
+      <div class="formgroup wide ${qType !== "MCQ" ? "hidden" : ""}" id="optionsGroup">
+        <label>MCQ অপশনসমূহ (সঠিক উত্তরের পাশে টিক দিন)</label>
+        <div class="qformgrid">
+          ${[0, 1, 2, 3].map(idx => {
+            const opt = (x.options || [])[idx] || {};
+            const ltr = ["ক (A)", "খ (B)", "গ (C)", "ঘ (D)"][idx];
+            return `<div style="display:flex;gap:6px;align-items:center">
+              <input type="radio" name="correctOpt" value="${idx}" ${opt.correct || (idx === 0 && !x.options) ? "checked" : ""} style="width:auto">
+              <input name="opt_${idx}" value="${esc(opt.text || "")}" placeholder="অপশন ${ltr}">
+            </div>`;
+          }).join("")}
+        </div>
+        <div style="margin-top:8px"><label>ব্যাখ্যা (Explanation - ঐচ্ছিক)</label><input name="explanation" value="${esc(x.explanation || "")}"></div>
+      </div>
+
+      <!-- CQ SUB-QUESTIONS -->
+      <div class="formgroup wide ${qType !== "CQ" ? "hidden" : ""}" id="cqGroup">
+        <label>সৃজনশীল উপ-প্রশ্নসমূহ (ক, খ, গ, ঘ)</label>
+        <div class="qformgrid">
+          <input name="cq_a" value="${esc(getSub(0))}" placeholder="ক (জ্ঞানমূলক - ১ নম্বর)">
+          <input name="cq_b" value="${esc(getSub(1))}" placeholder="খ (অনুধাবনমূলক - ২ নম্বর)">
+          <input name="cq_c" value="${esc(getSub(2))}" placeholder="গ (প্রয়োগমূলক - ৩ নম্বর)">
+          <input name="cq_d" value="${esc(getSub(3))}" placeholder="ঘ (উচ্চতর দক্ষতা - ৪ নম্বর)">
+        </div>
+      </div>
+
+      <!-- IMAGE EDITOR -->
+      <div class="formgroup wide">
+        <label>ছবি / ডায়াগ্রাম যুক্ত করুন (Google Drive-এ সংরক্ষিত হবে)</label>
+        <div class="qformgrid">
+          <input type="file" name="imageFile" accept="image/*">
+          <input name="imageCaption" value="${esc(x.imageCaption || "")}" placeholder="ছবির ক্যাপশন (Caption)">
+          <select name="imageAlign">
+            <option value="center" ${x.imageAlign === "center" ? "selected" : ""}>Center Align</option>
+            <option value="left" ${x.imageAlign === "left" ? "selected" : ""}>Left Align</option>
+            <option value="right" ${x.imageAlign === "right" ? "selected" : ""}>Right Align</option>
+          </select>
+          <select name="imageWidth">
+            <option value="100%" ${x.imageWidth === "100%" ? "selected" : ""}>Full Width (100%)</option>
+            <option value="70%" ${x.imageWidth === "70%" ? "selected" : ""}>Medium (70%)</option>
+            <option value="45%" ${x.imageWidth === "45%" ? "selected" : ""}>Compact (45%)</option>
+          </select>
+        </div>
+        ${x.imageUrl ? `<img src="${esc(x.imageUrl)}" style="max-height:110px;margin-top:8px;border-radius:6px">` : ""}
+      </div>
+    </div>
+  `;
+
+  $("modal").classList.remove("hidden");
+
+  // Dynamic Subject -> Chapter cascading
+  const subjSel = $("qSubjSelect"), chapSel = $("qChapSelect");
+  subjSel.onchange = () => {
+    const sid = subjSel.value;
+    const filteredChaps = S.chapters.filter(c => !sid || String(c.subjectId) === String(sid));
+    chapSel.innerHTML = `<option value="">অধ্যায় নির্বাচন করুন</option>` + filteredChaps.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  };
+
+  // Toggle MCQ / CQ sections dynamically
+  $("qTypeSelect").onchange = e => {
+    const val = e.target.value;
+    $("optionsGroup").classList.toggle("hidden", val !== "MCQ");
+    $("cqGroup").classList.toggle("hidden", val !== "CQ");
+  };
+
+  // Rich Toolbar & Live Math Preview
+  const ta = $("qTextArea"), live = $("mathLivePreview");
+  const updateLive = () => {
+    live.innerHTML = esc(ta.value).replace(/\n/g, "<br>");
+    renderMath(live);
+  };
+  ta.oninput = updateLive;
+  updateLive();
+
+  document.querySelectorAll("[data-insert]").forEach(b => {
+    b.onclick = () => {
+      const start = ta.selectionStart, end = ta.selectionEnd;
+      ta.value = ta.value.slice(0, start) + b.dataset.insert + ta.value.slice(end);
+      ta.focus();
+      updateLive();
+    };
+  });
+  document.querySelectorAll("[data-wrap]").forEach(b => {
+    b.onclick = () => {
+      const start = ta.selectionStart, end = ta.selectionEnd, w = b.dataset.wrap;
+      ta.value = ta.value.slice(0, start) + w + ta.value.slice(start, end) + w + ta.value.slice(end);
+      updateLive();
+    };
+  });
+}
+
+$("closeModal").onclick = $("cancelModal").onclick = () => $("modal").classList.add("hidden");
+
+async function fileData(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(), reader = new FileReader();
+    reader.onload = () => {
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        const scale = Math.min(1, 1100 / Math.max(img.width, img.height));
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => reject(new Error("ছবি পড়া যায়নি।"));
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadImage(data) {
+  const base = data.split(",")[1], mime = data.match(/^data:(.*?);/)[1], name = "qbp_" + Date.now() + ".jpg";
+  const start = await api("imageStart", { name, mime, total: base.length });
+  const id = start.uploadId;
+  for (let i = 0; i < base.length; i += 1800) {
+    await api("imageChunk", { uploadId: id, index: Math.floor(i / 1800), chunk: base.slice(i, i + 1800) });
+  }
+  const done = await api("imageFinish", { uploadId: id, total: Math.ceil(base.length / 1800) });
+  return done.url;
+}
+
+$("questionForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.currentTarget, fd = new FormData(f), raw = Object.fromEntries(fd.entries());
+  try {
+    const file = f.querySelector('[name="imageFile"]').files[0];
+    const correctIdx = Number(raw.correctOpt ?? 0);
+    const options = [0, 1, 2, 3]
+      .map(i => ({ text: String(raw["opt_" + i] || "").trim(), correct: i === correctIdx }))
+      .filter(o => o.text);
+    const subQuestions = ["a", "b", "c", "d"]
+      .map((ltr, idx) => ({ label: ["ক", "খ", "গ", "ঘ"][idx], text: String(raw["cq_" + ltr] || "").trim(), marks: idx + 1 }))
+      .filter(sq => sq.text);
+
+    const payload = {
+      type: raw.type, classId: raw.classId, subjectId: raw.subjectId, chapterId: raw.chapterId, topicId: raw.topicId,
+      marks: Number(raw.marks) || 1, difficulty: raw.difficulty, sourceType: raw.sourceType, board: raw.board,
+      year: raw.year, language: raw.language, tags: raw.tags, text: raw.text, explanation: raw.explanation || "",
+      options, subQuestions, imageCaption: raw.imageCaption || "", imageAlign: raw.imageAlign, imageWidth: raw.imageWidth, active: true
+    };
+
+    if (file) {
+      msg("ছবি Google Drive-এ আপলোড হচ্ছে...");
+      payload.imageUrl = await uploadImage(await fileData(file));
+    } else {
+      payload.imageUrl = S.questions.find(q => String(q.id) === String(f.dataset.id))?.imageUrl || "";
+    }
+
+    await api("saveQuestion", { id: f.dataset.id, data: payload });
+    $("modal").classList.add("hidden");
+    await refresh();
+    msg("প্রশ্ন সফলভাবে সংরক্ষিত হয়েছে।");
+  } catch (err) {
+    msg(err.message);
+  }
+};
+
+/* 4. QUESTION MANAGEMENT & SMART MULTI-FILTER SEARCH */
+function renderFilters() {
+  const fill = (el, list, label) => {
+    const cur = el.value;
+    el.innerHTML = `<option value="">${label}</option>` + list.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+    el.value = cur;
+  };
+  fill($("fClass"), S.classes, "সব শ্রেণি (Class)");
+  fill($("fSubject"), S.subjects, "সব বিষয় (Subject)");
+  fill($("fChapter"), S.chapters, "সব অধ্যায় (Chapter)");
+  fill($("bulkMoveChapter"), S.chapters, "অধ্যায় পরিবর্তন করুন...");
+
+  const bCur = $("fBoard").value;
+  $("fBoard").innerHTML = `<option value="">সব বোর্ড</option>` + S.boards.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
+  $("fBoard").value = bCur;
+}
+
+function filteredQuestions() {
+  const q = $("search").value.toLowerCase().trim();
+  const cls = $("fClass").value, sub = $("fSubject").value, chap = $("fChapter").value;
+  const type = $("fType").value, src = $("fSource").value, brd = $("fBoard").value;
+  const yr = $("fYear").value.trim(), diff = $("fDifficulty").value, lang = $("fLanguage").value;
+  const fav = $("fFavOnly").checked;
+
+  return S.questions.filter(x =>
+    (!q || [x.text, x.board, x.year, x.tags, clsName(x.classId), subjName(x.subjectId), chapName(x.chapterId)].join(" ").toLowerCase().includes(q)) &&
+    (!cls || String(x.classId) === String(cls)) &&
+    (!sub || String(x.subjectId) === String(sub)) &&
+    (!chap || String(x.chapterId) === String(chap)) &&
+    (!type || x.type === type) &&
+    (!src || x.sourceType === src) &&
+    (!brd || String(x.board).toLowerCase() === brd.toLowerCase()) &&
+    (!yr || String(x.year) === yr) &&
+    (!diff || x.difficulty === diff) &&
+    (!lang || x.language === lang) &&
+    (!fav || x.favourite)
+  );
+}
+
+["search", "fClass", "fSubject", "fChapter", "fType", "fSource", "fBoard", "fYear", "fDifficulty", "fLanguage", "fFavOnly"].forEach(id => {
+  $(id).addEventListener(id === "search" || id === "fYear" ? "input" : "change", renderBank);
+});
+
+$("resetFiltersBtn").onclick = () => {
+  ["search", "fClass", "fSubject", "fChapter", "fType", "fSource", "fBoard", "fYear", "fDifficulty", "fLanguage"].forEach(id => ($(id).value = ""));
+  $("fFavOnly").checked = false;
+  renderBank();
+};
+
+$("viewTableBtn").onclick = () => { S.viewMode = "table"; $("viewTableBtn").classList.add("active"); $("viewCardBtn").classList.remove("active"); renderBank(); };
+$("viewCardBtn").onclick = () => { S.viewMode = "card"; $("viewCardBtn").classList.add("active"); $("viewTableBtn").classList.remove("active"); renderBank(); };
+
+function renderBank() {
+  const rows = filteredQuestions();
+  $("questionCount").textContent = `${rows.length} টি প্রশ্ন পাওয়া গেছে`;
+  $("bankEmpty").classList.toggle("hidden", rows.length > 0);
+  updateBulkBar();
+
+  $("tableViewWrap").classList.toggle("hidden", S.viewMode !== "table");
+  $("cardViewWrap").classList.toggle("hidden", S.viewMode !== "card");
+
+  if (S.viewMode === "table") {
+    $("questionRows").innerHTML = rows.map(x => `<tr>
+      <td><input type="checkbox" class="row-chk" value="${x.id}" ${S.selectedIds.has(String(x.id)) ? "checked" : ""}></td>
+      <td><b>${esc(x.text).slice(0, 150)}</b>${x.imageUrl ? " 🖼️" : ""}<br><small style="color:#64748b">${esc(x.tags || "")}</small></td>
+      <td><span class="badge">${esc(x.type)}</span><br><small>${x.marks || 1} নম্বর</small></td>
+      <td><b>${esc(clsName(x.classId))}</b> • ${esc(subjName(x.subjectId))}<br><small>${esc(chapName(x.chapterId))}</small></td>
+      <td>${esc(x.sourceType || "Own")}<br><small>${esc(x.board || "—")} ${x.year ? `(${esc(x.year)})` : ""}</small></td>
+      <td>${esc(x.difficulty || "Medium")}</td>
+      <td>
+        <button class="actionbtn ${x.favourite ? "fav-on" : ""}" onclick="toggleFav('${x.id}')" title="Favourite">★</button>
+        <button class="actionbtn" onclick="openViewQ('${x.id}')" title="View">👁️</button>
+        <button class="actionbtn" onclick="editQ('${x.id}')" title="Edit">✏️</button>
+        <button class="actionbtn" onclick="dupQ('${x.id}')" title="Duplicate">📋</button>
+        <button class="actionbtn" onclick="addSingleToPaper('${x.id}')" title="Select for Paper">+📄</button>
+        <button class="actionbtn" onclick="delQ('${x.id}')" title="Delete">🗑️</button>
+      </td>
+    </tr>`).join("");
+    renderMath($("questionRows"));
+  } else {
+    $("cardViewWrap").innerHTML = rows.map(x => `<div class="q-card">
+      <div class="qc-top">
+        <label><input type="checkbox" class="row-chk" value="${x.id}" ${S.selectedIds.has(String(x.id)) ? "checked" : ""}> <span class="badge">${esc(x.type)}</span></label>
+        <span>${x.marks || 1} নম্বর • ${esc(x.difficulty || "Medium")}</span>
+      </div>
+      <div class="qc-body">${esc(x.text)}</div>
+      <div class="qc-meta">${esc(clsName(x.classId))} › ${esc(subjName(x.subjectId))} › ${esc(chapName(x.chapterId))}</div>
+      <div class="qc-actions">
+        <button class="actionbtn ${x.favourite ? "fav-on" : ""}" onclick="toggleFav('${x.id}')">★ প্রিয়</button>
+        <button class="actionbtn" onclick="openViewQ('${x.id}')">দেখুন</button>
+        <button class="actionbtn" onclick="editQ('${x.id}')">এডিট</button>
+        <button class="actionbtn" onclick="addSingleToPaper('${x.id}')">+ প্রশ্নপত্র</button>
+        <button class="actionbtn" onclick="delQ('${x.id}')">ডিলিট</button>
+      </div>
+    </div>`).join("");
+    renderMath($("cardViewWrap"));
+  }
+
+  document.querySelectorAll(".row-chk").forEach(chk => {
+    chk.onchange = () => {
+      if (chk.checked) S.selectedIds.add(chk.value);
+      else S.selectedIds.delete(chk.value);
+      updateBulkBar();
+    };
+  });
+}
+
+$("selectAllRows").onchange = e => {
+  const rows = filteredQuestions();
+  if (e.target.checked) rows.forEach(r => S.selectedIds.add(String(r.id)));
+  else S.selectedIds.clear();
+  renderBank();
+};
+
+function updateBulkBar() {
+  $("bulkActionBar").classList.toggle("hidden", S.selectedIds.size === 0);
+  $("selectedCount").textContent = S.selectedIds.size;
+}
+
+window.openViewQ = id => {
+  const q = S.questions.find(x => String(x.id) === String(id));
+  if (!q) return;
+  $("viewQBody").innerHTML = `
+    <p><b>ধরন:</b> ${esc(q.type)} | <b>নম্বর:</b> ${q.marks || 1} | <b>মান:</b> ${esc(q.difficulty)}</p>
+    <p><b>শ্রেণি:</b> ${esc(clsName(q.classId))} | <b>বিষয়:</b> ${esc(subjName(q.subjectId))} | <b>অধ্যায়:</b> ${esc(chapName(q.chapterId))}</p>
+    <hr>
+    <div style="font-size:15px;line-height:1.7">${esc(q.text).replace(/\n/g, "<br>")}</div>
+    ${q.imageUrl ? `<img src="${esc(q.imageUrl)}" style="max-width:100%;margin:10px 0;border-radius:8px">` : ""}
+    ${q.options?.length ? `<ul>${q.options.map((o, i) => `<li><b>${String.fromCharCode(65 + i)}.</b> ${esc(o.text)} ${o.correct ? "✅" : ""}</li>`).join("")}</ul>` : ""}
+    ${q.subQuestions?.length ? `<ul>${q.subQuestions.map(s => `<li><b>(${esc(s.label)})</b> ${esc(s.text)}</li>`).join("")}</ul>` : ""}
+  `;
+  $("viewQModal").classList.remove("hidden");
+  renderMath($("viewQBody"));
+};
+$("closeViewQ").onclick = () => $("viewQModal").classList.add("hidden");
+
+window.editQ = id => openQ(S.questions.find(x => String(x.id) === String(id)));
+window.dupQ = async id => {
+  const q = S.questions.find(x => String(x.id) === String(id));
+  if (!q) return;
+  const copy = { ...q, text: q.text + " (Copy)" };
+  delete copy.id;
+  await api("saveQuestion", { id: "", data: copy });
+  await refresh();
+  msg("প্রশ্নটি ডুপ্লিকেট করা হয়েছে।");
+};
+window.toggleFav = async id => {
+  await api("toggleFavourite", { id });
+  await refresh();
+};
+window.delQ = async id => {
+  if (!confirm("আপনি কি নিশ্চিতভাবে এই প্রশ্নটি ডিলিট করতে চান?")) return;
+  await api("deleteQuestion", { id });
+  await refresh();
+  msg("প্রশ্নটি ডিলিট হয়েছে।");
+};
+window.addSingleToPaper = id => {
+  const q = S.questions.find(x => String(x.id) === String(id));
+  if (!q) return;
+  if (!S.paperQuestions.some(x => String(x.id) === String(id))) {
+    S.paperQuestions.push({ ...q, section: q.type });
+    msg("প্রশ্নটি Paper Generator-এ যুক্ত হয়েছে।");
+  } else {
+    msg("এই প্রশ্নটি ইতোমধ্যে প্রশ্নপত্রে আছে।");
+  }
+};
+
+$("applyBulkEditBtn").onclick = async () => {
+  const ids = [...S.selectedIds];
+  const updates = {};
+  if ($("bulkMoveChapter").value) updates.chapterId = $("bulkMoveChapter").value;
+  if ($("bulkSetDiff").value) updates.difficulty = $("bulkSetDiff").value;
+  if (!Object.keys(updates).length) return msg("পরিবর্তনের জন্য অধ্যায় বা মান নির্বাচন করুন।");
+  await api("bulkUpdateQuestions", { ids, updates });
+  S.selectedIds.clear();
+  await refresh();
+  msg("নির্বাচিত প্রশ্নগুলো আপডেট হয়েছে।");
+};
+
+$("bulkDeleteBtn").onclick = async () => {
+  const ids = [...S.selectedIds];
+  if (!confirm(`আপনি কি নিশ্চিতভাবে ${ids.length}টি প্রশ্ন ডিলিট করতে চান?`)) return;
+  await api("bulkDeleteQuestions", { ids });
+  S.selectedIds.clear();
+  await refresh();
+  msg("নির্বাচিত প্রশ্নগুলো ডিলিট হয়েছে।");
+};
+
+$("addSelectedToPaperBtn").onclick = () => {
+  [...S.selectedIds].forEach(id => window.addSingleToPaper(id));
+  nav("paper");
+  renderPaper();
+};
+
+$("exportBtn").onclick = () => {
+  if (!window.XLSX) return msg("Excel লাইব্রেরি লোড হয়নি।");
+  const data = filteredQuestions().map(x => ({
+    Class: clsName(x.classId), Subject: subjName(x.subjectId), Chapter: chapName(x.chapterId),
+    Type: x.type, Question: x.text, Marks: x.marks, Difficulty: x.difficulty, Source: x.sourceType, Board: x.board, Year: x.year
+  }));
+  const ws = XLSX.utils.json_to_sheet(data), wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Questions");
+  XLSX.writeFile(wb, "QuestionBankPro_Filtered_Export.xlsx");
+};
+
+/* 5. SMART PAPER GENERATOR (PERCENTAGE + WIZARD + DRAG & DROP) */
+document.querySelectorAll("[data-toggle-wiz]").forEach(h => {
+  h.onclick = () => h.parentElement.classList.toggle("collapsed");
+});
+
+function renderPaperSelectors() {
+  const fill = (el, list, lbl) => {
+    const v = el.value;
+    el.innerHTML = `<option value="">${lbl}</option>` + list.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+    if (v) el.value = v;
+  };
+  fill($("pClass"), S.classes, "শ্রেণি নির্বাচন করুন");
+  fill($("pSubject"), S.subjects, "বিষয় নির্বাচন করুন");
+  $("pBoard").innerHTML = `<option value="">সকল বোর্ড</option>` + S.boards.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
+}
+
+function addChapterRule(chapterId = "", pct = 25) {
+  const row = document.createElement("div");
+  row.className = "rule";
+  const subId = $("pSubject").value;
+  const chaps = S.chapters.filter(c => !subId || String(c.subjectId) === String(subId));
+  row.innerHTML = `<select class="rule-chapter"><option value="">অধ্যায় নির্বাচন</option>${chaps.map(c => `<option value="${c.id}" ${String(c.id) === String(chapterId) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
+    <input class="rule-pct" type="number" min="0" max="100" value="${pct}" placeholder="%">
+    <button type="button">×</button>`;
+  row.querySelector("button").onclick = () => row.remove();
+  $("chapterRules").appendChild(row);
+}
+$("addChapterRule").onclick = () => addChapterRule();
+
+$("paperLogoInput").onchange = async e => {
+  const f = e.target.files[0];
+  if (f) {
+    S.paperLogo = await fileData(f);
+    if (S.paperQuestions.length) renderPaper();
+  }
+};
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+$("generate").onclick = () => {
+  const subjectId = $("pSubject").value;
+  const classId = $("pClass").value;
+  if (!subjectId) return msg("অনুগ্রহ করে বিষয় (Subject) নির্বাচন করুন।");
+
+  const fullMarks = Number($("pMarks").value) || 100;
+  const mode = document.querySelector('input[name="allocMode"]:checked').value;
+
+  const typeRows = [...$("typeSelection").querySelectorAll(".selrow")]
+    .filter(r => r.querySelector('input[type="checkbox"]').checked)
+    .map(r => {
+      const type = r.querySelector('input[type="checkbox"]').value;
+      const pct = Number(r.querySelector("[data-type-pct]").value) || 0;
+      const rawMarks = Number(r.querySelector("[data-type-marks]").value) || 0;
+      const targetMarks = mode === "percent" ? Math.round((fullMarks * pct) / 100) : rawMarks;
+      return { type, targetMarks, pct };
+    })
+    .filter(t => t.targetMarks > 0);
+
+  if (!typeRows.length) return msg("কমপক্ষে একটি প্রশ্নের ধরন ও নম্বর/শতকরা হার নির্ধারণ করুন।");
+
+  const rules = [...document.querySelectorAll(".rule")]
+    .map(r => ({ id: r.querySelector(".rule-chapter").value, pct: Number(r.querySelector(".rule-pct").value) || 0 }))
+    .filter(x => x.id);
+  const rSum = rules.reduce((a, b) => a + b.pct, 0);
+
+  const easy = Number($("easyPct").value) || 0, med = Number($("mediumPct").value) || 0, hard = Number($("hardPct").value) || 0;
+  const dTotal = easy + med + hard || 100;
+
+  const pool = S.questions.filter(q =>
+    String(q.subjectId) === String(subjectId) &&
+    (!classId || !q.classId || String(q.classId) === String(classId)) &&
+    (!$("pSource").value || q.sourceType === $("pSource").value) &&
+    (!$("pBoard").value || String(q.board).toLowerCase() === $("pBoard").value.toLowerCase())
+  );
+
+  const warnings = [];
+  const selected = [];
+  const usedIds = new Set();
+
+  typeRows.forEach(tr => {
+    const byType = pool.filter(q => q.type === tr.type && !usedIds.has(String(q.id)));
+    const avgMarks = Number(byType[0]?.marks) || (tr.type === "CQ" ? 10 : tr.type === "Broad Question" ? 5 : tr.type === "Short Question" ? 2 : 1);
+    const neededCount = Math.max(1, Math.round(tr.targetMarks / avgMarks));
+    let picked = [];
+
+    if (rules.length) {
+      rules.forEach(rule => {
+        const portion = rSum ? rule.pct / rSum : 1 / rules.length;
+        const chapCount = Math.round(neededCount * portion);
+        const chapPool = byType.filter(q => String(q.chapterId) === String(rule.id) && !usedIds.has(String(q.id)));
+        const diffs = [{ k: "Easy", p: easy / dTotal }, { k: "Medium", p: med / dTotal }, { k: "Hard", p: hard / dTotal }];
+        diffs.forEach(d => {
+          const dCount = Math.round(chapCount * d.p);
+          const subPool = shuffle(chapPool.filter(q => q.difficulty === d.k && !usedIds.has(String(q.id)))).slice(0, dCount);
+          subPool.forEach(q => { usedIds.add(String(q.id)); picked.push(q); });
+        });
+        if (picked.length < chapCount) {
+          shuffle(chapPool.filter(q => !usedIds.has(String(q.id)))).slice(0, chapCount - picked.length)
+            .forEach(q => { usedIds.add(String(q.id)); picked.push(q); });
+        }
+      });
+    } else {
+      const diffs = [{ k: "Easy", p: easy / dTotal }, { k: "Medium", p: med / dTotal }, { k: "Hard", p: hard / dTotal }];
+      diffs.forEach(d => {
+        const dCount = Math.round(neededCount * d.p);
+        shuffle(byType.filter(q => q.difficulty === d.k && !usedIds.has(String(q.id)))).slice(0, dCount)
+          .forEach(q => { usedIds.add(String(q.id)); picked.push(q); });
+      });
+    }
+
+    if (picked.length < neededCount) {
+      shuffle(byType.filter(q => !usedIds.has(String(q.id)))).slice(0, neededCount - picked.length)
+        .forEach(q => { usedIds.add(String(q.id)); picked.push(q); });
+    }
+
+    if (picked.length < neededCount) {
+      warnings.push(`⚠️ ${tr.type}: প্রয়োজন ${neededCount}টি, ডাটাবেসে পাওয়া গেছে ${picked.length}টি।`);
+    }
+
+    picked.forEach(q => selected.push({ ...q, section: tr.type }));
+  });
+
+  $("selectionWarnings").classList.toggle("hidden", warnings.length === 0);
+  $("selectionWarnings").innerHTML = warnings.join("<br>");
+
+  S.paperQuestions = selected;
+  renderPaper();
+  msg(`মোট ${selected.length}টি প্রশ্ন নির্বাচিত হয়েছে।`);
+};
+
+function renderPaper() {
+  const preview = $("paperPreview");
+  const size = $("paperSize").value.toLowerCase();
+  const orient = $("paperOrientation").value;
+  preview.className = `paperpreview ${size} ${orient}`;
+
+  const col = Number($("paperColumns").value) || 2;
+  const align = $("paperAlign").value;
+  const font = $("paperFont").value;
+
+  const totalSelectedMarks = S.paperQuestions.reduce((acc, q) => acc + (Number(q.marks) || 1), 0);
+  $("paperStatsStrip").classList.remove("hidden");
+  $("paperStatsStrip").innerHTML = `<span>নির্বাচিত প্রশ্ন: <b>${S.paperQuestions.length}টি</b></span><span>মোট নম্বর: <b>${totalSelectedMarks}</b></span><span>লেআউট: <b>${col} কলাম (${size.toUpperCase()})</b></span>`;
+
+  let html = `
+    <div class="paperhead">
+      ${S.paperLogo ? `<img src="${S.paperLogo}" class="paper-logo">` : ""}
+      <h2>${esc($("pInstitution").value || "Institution Name")}</h2>
+      <h3>${esc($("pExam").value || "Examination")} — ${esc($("pExamYear").value || "")}</h3>
+      <div class="paper-meta-row">
+        <span>শ্রেণি: ${esc(clsName($("pClass").value))}</span>
+        <span>বিষয়: ${esc(subjName($("pSubject").value))}</span>
+        <span>সময়: ${esc($("pTime").value)}</span>
+        <span>পূর্ণমান: ${esc($("pMarks").value)}</span>
+      </div>
+      <div class="paper-inst">${esc($("pInstructions").value)}</div>
+    </div>
+    <div class="paperbody" style="column-count:${col};text-align:${align};font-size:${font}px">
+  `;
+
+  let lastSec = "";
+  S.paperQuestions.forEach((q, idx) => {
+    if (q.section !== lastSec) {
+      lastSec = q.section;
+      html += `<div class="sectionhead" onclick="togglePaperSection(this)">বিভাগ: ${esc(lastSec)}</div>`;
+    }
+    html += `
+      <div class="qblock" draggable="true" data-pidx="${idx}">
+        <span class="qtools">
+          <button type="button" onclick="replacePaperQ(${idx})" title="Replace">🔄</button>
+          <button type="button" onclick="removePaperQ(${idx})" title="Remove">✕</button>
+        </span>
+        <span class="qtitle"><b>${idx + 1}.</b> ${esc(q.text)}</span> <small>[${q.marks || 1}]</small>
+        ${q.imageUrl ? `<img src="${esc(q.imageUrl)}" style="width:${q.imageWidth || "100%"};margin:6px auto">` : ""}
+        ${q.options?.length ? `<div class="opts">${q.options.map((o, j) => `<div>(${["ক", "খ", "গ", "ঘ"][j] || String.fromCharCode(65 + j)}) ${esc(o.text)}</div>`).join("")}</div>` : ""}
+        ${q.subQuestions?.length ? `<div class="subqs">${q.subQuestions.map(s => `<div>(${esc(s.label)}) ${esc(s.text)} [${s.marks}]</div>`).join("")}</div>` : ""}
+      </div>
+    `;
+  });
+
+  html += `</div>`;
+  preview.innerHTML = html;
+  renderMath(preview);
+  enablePaperDragDrop();
+}
+
+function enablePaperDragDrop() {
+  let dragIdx = null;
+  document.querySelectorAll(".qblock[draggable]").forEach(el => {
+    el.ondragstart = () => { dragIdx = Number(el.dataset.pidx); };
+    el.ondragover = e => e.preventDefault();
+    el.ondrop = () => {
+      const dropIdx = Number(el.dataset.pidx);
+      if (dragIdx === null || dragIdx === dropIdx) return;
+      const [moved] = S.paperQuestions.splice(dragIdx, 1);
+      S.paperQuestions.splice(dropIdx, 0, moved);
+      renderPaper();
+    };
+  });
+}
+
+window.removePaperQ = idx => { S.paperQuestions.splice(idx, 1); renderPaper(); };
+window.replacePaperQ = idx => {
+  const cur = S.paperQuestions[idx];
+  const used = new Set(S.paperQuestions.map(x => String(x.id)));
+  const alt = S.questions.find(q => q.type === cur.type && String(q.subjectId) === String(cur.subjectId) && !used.has(String(q.id)));
+  if (!alt) return msg("বিকল্প নতুন কোনো প্রশ্ন পাওয়া যায়নি।");
+  S.paperQuestions[idx] = { ...alt, section: cur.section };
+  renderPaper();
+  msg("প্রশ্নটি প্রতিস্থাপন করা হয়েছে।");
+};
+
+window.togglePaperSection = h => {
+  let n = h.nextElementSibling;
+  while (n && !n.classList.contains("sectionhead")) {
+    n.classList.toggle("hidden");
+    n = n.nextElementSibling;
+  }
+};
+
+["paperColumns", "paperSize", "paperOrientation", "paperAlign", "paperFont"].forEach(id => {
+  $(id).onchange = () => { if (S.paperQuestions.length) renderPaper(); };
+});
+$("previewZoom").onchange = e => { $("paperPreview").style.transform = `scale(${e.target.value})`; };
+$("collapseAll").onclick = () => document.querySelectorAll(".qblock").forEach(x => x.classList.add("hidden"));
+$("expandAll").onclick = () => document.querySelectorAll(".qblock").forEach(x => x.classList.remove("hidden"));
+$("clearPaperBtn").onclick = () => { S.paperQuestions = []; $("paperPreview").innerHTML = `<div class="placeholder"><div>📄</div><b>প্রশ্নপত্র রিসেট করা হয়েছে</b></div>`; };
+$("printPaper").onclick = () => { if (!S.paperQuestions.length) return msg("আগে প্রশ্নপত্র তৈরি করুন।"); window.print(); };
+
+$("savePaper").onclick = async () => {
+  if (!S.paperQuestions.length) return msg("আগে প্রশ্নপত্র তৈরি করুন।");
+  await api("savePaper", {
+    title: $("pExam").value || "Examination",
+    institution: $("pInstitution").value,
+    subjectId: $("pSubject").value,
+    classId: $("pClass").value,
+    examName: $("pExam").value,
+    examYear: $("pExamYear").value,
+    time: $("pTime").value,
+    fullMarks: $("pMarks").value,
+    layout: $("paperColumns").value,
+    paperSize: $("paperSize").value,
+    orientation: $("paperOrientation").value,
+    instructions: $("pInstructions").value,
+    items: S.paperQuestions.map((q, i) => ({ questionId: q.id, section: q.section, order: i + 1, marks: q.marks || 1 }))
+  });
+  await refresh();
+  msg("প্রশ্নপত্র ডাটাবেসে সংরক্ষিত হয়েছে।");
+};
+
+/* 6. ACADEMIC SETUP & SETTINGS/BACKUP */
+function renderSetup() {
+  const tab = S.tab;
+  const headers = {
+    classes: ["শ্রেণি (Class)", "স্তর (Level)", "বিভাগ (Group)"],
+    subjects: ["বিষয় (Subject)", "কোড", "শ্রেণি", "ভাষা"],
+    chapters: ["অধ্যায় (Chapter)", "বিষয়", "শ্রেণি", "নম্বর"],
+    topics: ["টপিক (Topic)", "অধ্যায়"],
+    boards: ["বোর্ড (Board)", "কোড"]
+  };
+  $("setupTitle").textContent = tab.toUpperCase();
+  $("setupHead").innerHTML = "<tr>" + headers[tab].map(x => `<th>${x}</th>`).join("") + "<th>অ্যাকশন</th></tr>";
+  const list = S[tab] || [];
+  $("setupRows").innerHTML = list.map(x => {
+    const vals = tab === "classes" ? [x.name, x.level, x.group]
+      : tab === "subjects" ? [x.name, x.code, clsName(x.classId), x.language]
+      : tab === "chapters" ? [x.name, subjName(x.subjectId), clsName(x.classId), x.number]
+      : tab === "topics" ? [x.name, chapName(x.chapterId)]
+      : [x.name, x.code];
+    return `<tr>${vals.map(v => `<td>${esc(v || "—")}</td>`).join("")}
+      <td><button class="actionbtn" onclick="openAcademic('${tab}','${x.id}')">এডিট</button>
+      <button class="actionbtn" onclick="delAcademic('${tab}','${x.id}')">ডিলিট</button></td></tr>`;
+  }).join("");
+  $("setupEmpty").classList.toggle("hidden", list.length > 0);
+}
+
+document.querySelectorAll("[data-tab]").forEach(b => {
+  b.onclick = () => {
+    S.tab = b.dataset.tab;
+    document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === b));
+    renderSetup();
+  };
+});
+
+window.openAcademic = (tab, id = null) => {
+  const x = id ? S[tab].find(i => String(i.id) === String(id)) : {};
+  $("academicModalTitle").textContent = (id ? "সম্পাদনা: " : "নতুন যুক্ত করুন: ") + tab;
+  $("academicForm").dataset.tab = tab;
+  $("academicForm").dataset.id = id || "";
+  let html = `<div class="formgroup"><label>নাম (Name) *</label><input name="name" value="${esc(x.name || "")}" required></div>`;
+  if (tab === "classes") {
+    html += `<div class="formgroup"><label>স্তর (Level)</label><input name="level" value="${esc(x.level || "")}" placeholder="Secondary / Higher Secondary"></div>
+             <div class="formgroup"><label>বিভাগ (Group)</label><input name="group" value="${esc(x.group || "")}" placeholder="Science / General"></div>`;
+  } else if (tab === "subjects") {
+    html += `<div class="formgroup"><label>কোড (Code)</label><input name="code" value="${esc(x.code || "")}"></div>
+             <div class="formgroup"><label>শ্রেণি (Class)</label><select name="classId"><option value="">সকল শ্রেণি</option>${S.classes.map(c => `<option value="${c.id}" ${String(x.classId) === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>`;
+  } else if (tab === "chapters") {
+    html += `<div class="formgroup"><label>বিষয় (Subject) *</label><select name="subjectId" required><option value="">নির্বাচন করুন</option>${S.subjects.map(s => `<option value="${s.id}" ${String(x.subjectId) === String(s.id) ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select></div>
+             <div class="formgroup"><label>শ্রেণি (Class)</label><select name="classId"><option value="">নির্বাচন করুন</option>${S.classes.map(c => `<option value="${c.id}" ${String(x.classId) === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
+             <div class="formgroup"><label>অধ্যায় নম্বর</label><input name="number" type="number" value="${esc(x.number || "")}"></div>`;
+  } else if (tab === "topics") {
+    html += `<div class="formgroup"><label>অধ্যায় (Chapter) *</label><select name="chapterId" required><option value="">নির্বাচন করুন</option>${S.chapters.map(c => `<option value="${c.id}" ${String(x.chapterId) === String(c.id) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>`;
+  } else if (tab === "boards") {
+    html += `<div class="formgroup"><label>কোড</label><input name="code" value="${esc(x.code || "")}"></div>`;
+  }
+  $("academicFields").innerHTML = html;
+  $("academicModal").classList.remove("hidden");
+};
+
+$("addAcademic").onclick = () => window.openAcademic(S.tab);
+$("closeAcademic").onclick = $("cancelAcademic").onclick = () => $("academicModal").classList.add("hidden");
+
+$("academicForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.currentTarget;
+  const data = Object.fromEntries(new FormData(f).entries());
+  await api("saveAcademic", { entity: f.dataset.tab, id: f.dataset.id, data });
+  $("academicModal").classList.add("hidden");
+  await refresh();
+  msg("সফলভাবে সংরক্ষিত হয়েছে।");
+};
+
+window.delAcademic = async (tab, id) => {
+  if (!confirm("আপনি কি নিশ্চিতভাবে এটি ডিলিট করতে চান?")) return;
+  try {
+    await api("deleteAcademic", { entity: tab, id });
+    await refresh();
+    msg("ডিলিট সম্পন্ন হয়েছে।");
+  } catch (e) {
+    msg(e.message);
+  }
+};
+
+function renderUploadLogs() {
+  $("uploadLogsBody").innerHTML = (S.uploadLogs || []).map(l => `<tr>
+    <td>${String(l.createdAt || "").slice(0, 16).replace("T", " ")}</td>
+    <td>${esc(l.fileName)}</td><td>${esc(l.questionType)}</td><td>${l.totalRows}</td>
+    <td style="color:#059669;font-weight:700">${l.imported}</td><td>${l.duplicates}</td><td style="color:#dc2626">${l.failed}</td>
+    <td><small>${esc(l.errors || "OK")}</small></td>
+  </tr>`).join("");
+}
+
+$("saveUrl").onclick = () => { S.api = $("apiUrl").value.trim(); localStorage.setItem("qbp_api", S.api); msg("Web App URL সংরক্ষিত হয়েছে।"); };
+$("testUrl").onclick = async () => { S.api = $("apiUrl").value.trim(); localStorage.setItem("qbp_api", S.api); await refresh(); };
+$("migrateDbBtn").onclick = async () => {
+  if (!confirm("বিদ্যমান ডেটা অক্ষুণ্ণ রেখে ডাটাবেস v3.0-তে আপগ্রেড করতে চান?")) return;
+  const res = await api("migrateDatabase");
+  msg(res.message);
+  await refresh();
+};
+
+$("backupCloudBtn").onclick = async () => {
+  const res = await api("backupDatabase");
+  msg("Google Drive-এ স্ন্যাপশট ব্যাকআপ সম্পন্ন হয়েছে!");
+};
+
+$("backupJsonBtn").onclick = async () => {
+  const res = await api("backupDatabase");
+  const blob = new Blob([JSON.stringify(res.dump, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `QuestionBankPro_FullBackup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+};
+
+$("backupAll").onclick = () => {
+  if (!window.XLSX) return msg("Excel লাইব্রেরি লোড হয়নি।");
+  const ws = XLSX.utils.json_to_sheet(S.questions), wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "AllQuestions");
+  XLSX.writeFile(wb, "QuestionBankPro_All_Backup.xlsx");
+};
+
+$("restoreJsonBtn").onclick = () => $("restoreFileInput").click();
+$("restoreFileInput").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!confirm("সতর্কতা: ব্যাকআপ রিস্টোর করলে বর্তমান শিটগুলো ব্যাকআপ ফাইল অনুযায়ী আপডেট হবে (আগে একটি সেফটি ব্যাকআপ নেওয়া হবে)। এগিয়ে যাবেন?")) return;
+  try {
+    const json = JSON.parse(await file.text());
+    const res = await api("restoreDatabase", { backupData: json });
+    msg(res.message);
+    await refresh();
+  } catch (err) {
+    msg(err.message);
+  } finally {
+    e.target.value = "";
+  }
+};
+
+$("lang").onclick = () => {
+  S.lang = S.lang === "bn" ? "en" : "bn";
+  localStorage.setItem("qbp_lang", S.lang);
+  document.querySelectorAll("[data-en][data-bn]").forEach(x => (x.textContent = x.dataset[S.lang]));
+  $("lang").textContent = S.lang === "bn" ? "English" : "বাংলা";
+};
+
+$("year").textContent = new Date().getFullYear();
+$("apiUrl").value = S.api;
+if (S.api) refresh(); else conn(false, "সংযুক্ত নয়");
