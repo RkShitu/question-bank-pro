@@ -27,7 +27,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="logo">Q</div>
-      <div><b>Question Bank Pro</b><small>SMART SAAS SUITE v3.4</small></div>
+      <div><b>Question Bank Pro</b><small>SMART SAAS SUITE v3.5</small></div>
     </div>
     <div class="navlabel">প্রধান মেনু</div>
     <nav class="navlist">
@@ -35,6 +35,7 @@
       <button class="nav" data-view="entry"><span>➕</span><span data-en="Add & Bulk Upload" data-bn="প্রশ্ন যুক্ত ও বাল্ক আপলোড">প্রশ্ন যুক্ত ও বাল্ক আপলোড</span></button>
       <button class="nav" data-view="bank"><span>📚</span><span data-en="Question Bank" data-bn="প্রশ্ন ব্যাংক">প্রশ্ন ব্যাংক</span></button>
       <button class="nav" data-view="paper"><span>📄</span><span data-en="Paper Generator" data-bn="প্রশ্নপত্র তৈরি">প্রশ্নপত্র তৈরি</span></button>
+      <button class="nav" data-view="mocktest"><span>⏱️</span><span data-en="Model Test" data-bn="মডেল টেস্ট">মডেল টেস্ট</span></button>
       <button class="nav" data-view="setup"><span>🗂️</span><span data-en="Academic Setup" data-bn="একাডেমিক সেটআপ">একাডেমিক সেটআপ</span></button>
       <button class="nav" data-view="settings"><span>⚙️</span><span data-en="Settings & Backup" data-bn="সেটিংস ও ব্যাকআপ">সেটিংস ও ব্যাকআপ</span></button>
     </nav>
@@ -289,197 +290,393 @@
       </div>
     </section>
 
-    <!-- 4. SMART PAPER GENERATOR VIEW -->
+    <!-- 4. SMART PAPER GENERATOR VIEW (CHOICE FIRST -> MANUAL PICKER OR AUTO -> SETUP & EXPORT) -->
     <section id="view-paper" class="view">
-      <div class="papergrid">
-        <div class="card">
-          <div class="cardhead"><h2>⚙️ প্রশ্নপত্র কনফিগারেশন</h2></div>
+      <!-- Stage 0: Initial Entry Choice -->
+      <div id="paperEntryChoiceCard" class="card">
+        <div class="cardhead">
+          <div>
+            <h2>📄 প্রশ্নপত্র তৈরি করুন — পদ্ধতি বেছে নিন</h2>
+            <p>শুরুতে আপনি নিজে প্রশ্ন বাছাই করতে চান নাকি অটোমেটিক প্রশ্নপত্র তৈরি করতে চান তা নির্বাচন করুন।</p>
+          </div>
+          <span id="paperSelectedBadge" class="badge" style="font-size:13px;padding:6px 12px">নির্বাচিত প্রশ্ন: 0টি</span>
+        </div>
 
-          <div class="wizard-step">
-            <h4 data-toggle-wiz>১. প্রশ্নপত্রের মোড (MCQ / CQ / CQ+MCQ)</h4>
-            <div class="wiz-body">
-              <div class="mode-3-grid" id="paperModeSelector">
-                <button type="button" class="mode-pill" data-pmode="MCQ">শুধু MCQ</button>
-                <button type="button" class="mode-pill" data-pmode="CQ">শুধু CQ</button>
-                <button type="button" class="mode-pill active" data-pmode="CQ_MCQ">CQ + MCQ (মিক্সড)</button>
-              </div>
-              <small id="paperModeHint" style="color:#475569;line-height:1.45">
-                মিক্সড মোডে পেজের প্রথম অংশে MCQ এবং পরের অংশে CQ সাজানো হবে; প্রশ্ন বেশি হলে স্বয়ংক্রিয়ভাবে পরের পেজে যাবে।
-              </small>
+        <div class="choice-cards-grid">
+          <div class="choice-box" id="chooseManualBtn">
+            <div class="choice-icon">☑️</div>
+            <h3>নিজে প্রশ্ন সিলেক্ট করুন</h3>
+            <p>শ্রেণি, বিষয় ও অধ্যায় নির্বাচন করে বোর্ড, সাল, কঠিনতা ও ট্যাগ অনুযায়ী ফিল্টার করে কার্ড থেকে টিক দিয়ে প্রশ্ন বাছাই করুন।</p>
+            <button type="button" class="primary">নিজে প্রশ্ন বাছাই শুরু করুন →</button>
+          </div>
+
+          <div class="choice-box" id="chooseAutoBtn">
+            <div class="choice-icon">⚡</div>
+            <h3>অটোমেটিক তৈরি করুন</h3>
+            <p>MCQ / CQ / মিক্সড মোড, জ্ঞান/অনুধাবন/প্রয়োগ %, বহুপদী সংখ্যা/হার ও অধ্যায়ভিত্তিক শতকরা হার অনুযায়ী স্বয়ংক্রিয় প্রশ্নপত্র তৈরি করুন।</p>
+            <button type="button" class="secondary">অটোমেটিক সেটিংস খুলুন →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stage 1A: Manual Question Selector with Filters & Tags -->
+      <div id="manualSelectorSection" class="card hidden">
+        <div class="cardhead">
+          <div>
+            <h2>☑️ নিজে প্রশ্ন সিলেক্ট করুন (অধ্যায় ও ফিল্টারভিত্তিক)</h2>
+            <p id="manualSelectionSummary">বিষয় ও অধ্যায় নির্বাচন করুন; কার্ডে টিক দিয়ে প্রশ্ন বাছাই করুন।</p>
+          </div>
+          <div class="rowgap">
+            <button type="button" id="backToChoiceFromManual" class="ghost">← পদ্ধতি বদলান</button>
+            <button type="button" id="proceedToSetupBtn" class="primary">প্রশ্ন সেটআপ করুন → (<span id="manualCountBtn">0</span>)</button>
+          </div>
+        </div>
+
+        <div class="manual-filter-grid">
+          <div class="formgroup">
+            <label>শ্রেণি (Class)</label>
+            <select id="mClass"><option value="">সব শ্রেণি</option></select>
+          </div>
+          <div class="formgroup">
+            <label>বিষয় / পত্র (Subject) *</label>
+            <select id="mSubject"><option value="">বিষয় নির্বাচন করুন</option></select>
+          </div>
+          <div class="formgroup">
+            <label>অধ্যায় (Chapter)</label>
+            <select id="mChapter"><option value="">সব অধ্যায়</option></select>
+          </div>
+          <div class="formgroup">
+            <label>প্রশ্নের ধরন (Type)</label>
+            <select id="mType">
+              <option value="">সব ধরন</option>
+              <option>MCQ</option><option>CQ</option><option>Short Question</option><option>Broad Question</option><option>Image-based Question</option>
+            </select>
+          </div>
+          <div class="formgroup">
+            <label>বোর্ড (Board)</label>
+            <select id="mBoard"><option value="">সব বোর্ড</option></select>
+          </div>
+          <div class="formgroup">
+            <label>সাল (Year)</label>
+            <input id="mYear" type="number" placeholder="যেমন: 2024">
+          </div>
+          <div class="formgroup">
+            <label>কঠিনতা (Difficulty)</label>
+            <select id="mDifficulty">
+              <option value="">সব মান</option>
+              <option>Easy</option><option>Medium</option><option>Hard</option>
+            </select>
+          </div>
+          <div class="formgroup">
+            <label>ট্যাগ / কীওয়ার্ড (Tag / Search)</label>
+            <input id="mTagSearch" placeholder="ট্যাগ বা শব্দ খুঁজুন...">
+          </div>
+        </div>
+
+        <div id="manualCardsContainer" class="manual-cards-list"></div>
+        <div id="manualEmpty" class="empty hidden">এই ফিল্টারে কোনো প্রশ্ন পাওয়া যায়নি।</div>
+
+        <div class="modalfoot">
+          <span style="margin-right:auto;font-weight:700">মোট নির্বাচিত প্রশ্ন: <span id="manualFooterCount">0</span>টি</span>
+          <button type="button" id="proceedToSetupBtnBottom" class="primary">প্রশ্ন সেটআপ করুন →</button>
+        </div>
+      </div>
+
+      <!-- Stage 1B: Auto Generator Config (Shown only when "অটোমেটিক তৈরি করুন" is clicked) -->
+      <div id="autoConfigSection" class="card hidden">
+        <div class="cardhead">
+          <div>
+            <h2>⚡ অটোমেটিক প্রশ্নপত্র কনফিগারেশন</h2>
+            <p>মোড, জ্ঞান/অনুধাবন/প্রয়োগ %, বহুপদী সংখ্যা ও অধ্যায়ভিত্তিক শতকরা হার নির্ধারণ করুন।</p>
+          </div>
+          <button type="button" id="backToChoiceFromAuto" class="ghost">← পদ্ধতি বদলান</button>
+        </div>
+
+        <div class="wizard-step">
+          <h4 data-toggle-wiz>১. প্রশ্নপত্রের মোড (MCQ / CQ / CQ+MCQ)</h4>
+          <div class="wiz-body">
+            <div class="mode-3-grid" id="paperModeSelector">
+              <button type="button" class="mode-pill" data-pmode="MCQ">শুধু MCQ</button>
+              <button type="button" class="mode-pill" data-pmode="CQ">শুধু CQ</button>
+              <button type="button" class="mode-pill active" data-pmode="CQ_MCQ">CQ + MCQ (মিক্সড)</button>
             </div>
+            <small id="paperModeHint" style="color:#475569;line-height:1.45">
+              মিক্সড মোডে পেজের প্রথম অংশে MCQ এবং পরের অংশে CQ সাজানো হবে; প্রশ্ন বেশি হলে স্বয়ংক্রিয়ভাবে পরের পেজে যাবে।
+            </small>
+          </div>
+        </div>
+
+        <div class="wizard-step">
+          <h4 data-toggle-wiz>২. বিষয় ও প্রশ্ন সংখ্যা, জ্ঞান/অনুধাবন/প্রয়োগ % ও বহুপদী হার</h4>
+          <div class="wiz-body">
+            <div class="formgrid2">
+              <div class="formgroup"><label>শ্রেণি (Class)</label><select id="pClass"></select></div>
+              <div class="formgroup"><label>বিষয় (Subject) *</label><select id="pSubject"></select></div>
+            </div>
+
+            <div class="formgrid2">
+              <div class="formgroup" id="mcqCountGroup">
+                <label>MCQ সংখ্যা</label>
+                <input id="pMcqTarget" type="number" min="0" value="15">
+              </div>
+              <div class="formgroup" id="cqCountGroup">
+                <label>CQ সংখ্যা</label>
+                <input id="pCqTarget" type="number" min="0" value="4">
+              </div>
+            </div>
+
+            <div class="formgrid2" id="mcqCognitiveBox">
+              <div class="formgroup">
+                <label>বহুপদী MCQ সংখ্যা (i, ii, iii)</label>
+                <input id="polyMcqCount" type="number" min="0" value="3">
+              </div>
+              <div class="formgroup">
+                <label>বহুপদী MCQ % (ঐচ্ছিক)</label>
+                <input id="polyMcqPct" type="number" min="0" max="100" value="0" placeholder="0 দিলে সংখ্যা ব্যবহার হবে">
+              </div>
+            </div>
+
+            <div class="formgrid3">
+              <div class="formgroup">
+                <label>জ্ঞানমূলক %</label>
+                <input id="knowledgePct" type="number" min="0" max="100" value="40">
+              </div>
+              <div class="formgroup">
+                <label>অনুধাবনমূলক %</label>
+                <input id="comprehensionPct" type="number" min="0" max="100" value="30">
+              </div>
+              <div class="formgroup">
+                <label>প্রয়োগমূলক %</label>
+                <input id="applicationPct" type="number" min="0" max="100" value="30">
+              </div>
+            </div>
+
+            <div class="formgrid2">
+              <div class="formgroup">
+                <label>অটো পেজ ব্রেক (প্রতি কয়টি প্রশ্নের পর নতুন পেজ)</label>
+                <select id="autoPageBreakAfter">
+                  <option value="0" selected>স্বয়ংক্রিয় (অর্ধেক/শেষ হলে পরের পেজে)</option>
+                  <option value="4">প্রতি ৪টি প্রশ্নের পর নতুন পেজ</option>
+                  <option value="6">প্রতি ৬টি প্রশ্নের পর নতুন পেজ</option>
+                  <option value="8">প্রতি ৮টি প্রশ্নের পর নতুন পেজ</option>
+                  <option value="10">প্রতি ১০টি প্রশ্নের পর নতুন পেজ</option>
+                </select>
+              </div>
+              <div class="formgroup">
+                <label>মিক্সড পেজ লেআউট</label>
+                <select id="mixedSplitMode">
+                  <option value="half_page" selected>অর্ধেকে MCQ ও অর্ধেকে CQ (অতিরিক্ত পরের পেজে)</option>
+                  <option value="sequential">ধারাবাহিকভাবে (MCQ শেষে CQ, জায়গা শেষ হলে পরের পেজ)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="rowbetween"><label>অধ্যায়ভিত্তিক শতকরা হার (%)</label><button id="addChapterRule" type="button" class="ghost">+ অধ্যায় যোগ</button></div>
+            <div id="chapterRules"></div>
+
+            <div class="formgrid2">
+              <div class="formgroup"><label>উৎস ফিল্টার</label><select id="pSource"><option value="">সকল উৎস</option><option>Board Questions</option><option>Own Questions</option><option>College Questions</option></select></div>
+              <div class="formgroup"><label>বোর্ড ফিল্টার</label><select id="pBoard"><option value="">সকল বোর্ড</option></select></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="selectionWarnings" class="warn-box hidden"></div>
+        <button id="generate" class="primary full">⚡ প্রশ্নপত্র তৈরি ও সেটআপে যান</button>
+      </div>
+
+      <!-- Stage 2: Paper Setup, Direct Editor & Right-Side Filter/Tag Helper -->
+      <div id="paperSetupWorkspace" class="papergrid hidden">
+        <div class="card">
+          <div class="cardhead">
+            <h2>⚙️ প্রশ্নপত্র সেটআপ ও হেডার</h2>
+            <button type="button" id="backToChoiceFromSetup" class="ghost">← পদ্ধতি বদলান</button>
           </div>
 
           <div class="wizard-step">
-            <h4 data-toggle-wiz>২. পরীক্ষার তথ্য ও হেডার</h4>
+            <h4 data-toggle-wiz>পরীক্ষার তথ্য ও হেডার</h4>
             <div class="wiz-body">
               <div class="formgroup"><label>প্রতিষ্ঠানের নাম</label><input id="pInstitution" value="ফৌজদারহাট ক্যাডেট কলেজ, চট্টগ্রাম"></div>
               <div class="formgroup"><label>পরীক্ষার নাম</label><input id="pExam" value="বার্ষিক পরীক্ষা"></div>
               <div class="formgrid2">
                 <div class="formgroup"><label>পরীক্ষার সাল</label><input id="pExamYear" value="2026"></div>
-                <div class="formgroup"><label>শ্রেণি (Class)</label><select id="pClass"></select></div>
-              </div>
-              <div class="formgroup"><label>বিষয় (Subject)</label><select id="pSubject"></select></div>
-              <div class="formgrid2">
                 <div class="formgroup"><label>সময় (Time)</label><input id="pTime" value="২ ঘণ্টা ৩০ মিনিট"></div>
-                <div class="formgroup"><label>পূর্ণমান (Full Marks)</label><input id="pMarks" type="number" value="100"></div>
               </div>
+              <div class="formgroup"><label>পূর্ণমান (Full Marks)</label><input id="pMarks" type="number" value="100"></div>
               <div class="formgroup"><label>নির্দেশাবলি (Instructions)</label><input id="pInstructions" value="সকল প্রশ্নের উত্তর দাও। ডান পাশের সংখ্যা প্রশ্নের পূর্ণমান জ্ঞাপক।"></div>
               <div class="formgroup"><label>প্রতিষ্ঠানের লোগো (ঐচ্ছিক)</label><input id="paperLogoInput" type="file" accept="image/*"></div>
             </div>
           </div>
-
-          <div class="wizard-step">
-            <h4 data-toggle-wiz>৩. প্রশ্ন সংখ্যা, জ্ঞান/অনুধাবন/প্রয়োগ % ও বহুপদী হার</h4>
-            <div class="wiz-body">
-              <div class="formgrid2">
-                <div class="formgroup" id="mcqCountGroup">
-                  <label>MCQ সংখ্যা</label>
-                  <input id="pMcqTarget" type="number" min="0" value="15">
-                </div>
-                <div class="formgroup" id="cqCountGroup">
-                  <label>CQ সংখ্যা</label>
-                  <input id="pCqTarget" type="number" min="0" value="4">
-                </div>
-              </div>
-
-              <div class="formgrid2" id="mcqCognitiveBox">
-                <div class="formgroup">
-                  <label>বহুপদী MCQ সংখ্যা (i, ii, iii)</label>
-                  <input id="polyMcqCount" type="number" min="0" value="3">
-                </div>
-                <div class="formgroup">
-                  <label>বহুপদী MCQ % (ঐচ্ছিক)</label>
-                  <input id="polyMcqPct" type="number" min="0" max="100" value="0" placeholder="0 দিলে সংখ্যা ব্যবহার হবে">
-                </div>
-              </div>
-
-              <div class="formgrid3">
-                <div class="formgroup">
-                  <label>জ্ঞানমূলক %</label>
-                  <input id="knowledgePct" type="number" min="0" max="100" value="40">
-                </div>
-                <div class="formgroup">
-                  <label>অনুধাবনমূলক %</label>
-                  <input id="comprehensionPct" type="number" min="0" max="100" value="30">
-                </div>
-                <div class="formgroup">
-                  <label>প্রয়োগমূলক %</label>
-                  <input id="applicationPct" type="number" min="0" max="100" value="30">
-                </div>
-              </div>
-
-              <div class="formgrid2">
-                <div class="formgroup">
-                  <label>অটো পেজ ব্রেক (প্রতি কয়টি প্রশ্নের পর নতুন পেজ)</label>
-                  <select id="autoPageBreakAfter">
-                    <option value="0" selected>স্বয়ংক্রিয় (অর্ধেক/শেষ হলে পরের পেজে)</option>
-                    <option value="4">প্রতি ৪টি প্রশ্নের পর নতুন পেজ</option>
-                    <option value="6">প্রতি ৬টি প্রশ্নের পর নতুন পেজ</option>
-                    <option value="8">প্রতি ৮টি প্রশ্নের পর নতুন পেজ</option>
-                    <option value="10">প্রতি ১০টি প্রশ্নের পর নতুন পেজ</option>
-                  </select>
-                </div>
-                <div class="formgroup">
-                  <label>মিক্সড পেজ লেআউট</label>
-                  <select id="mixedSplitMode">
-                    <option value="half_page" selected>অর্ধেকে MCQ ও অর্ধেকে CQ (অতিরিক্ত পরের পেজে)</option>
-                    <option value="sequential">ধারাবাহিকভাবে (MCQ শেষে CQ, জায়গা শেষ হলে পরের পেজ)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="rowbetween"><label>অধ্যায়ভিত্তিক শতকরা হার (%)</label><button id="addChapterRule" type="button" class="ghost">+ অধ্যায় যোগ</button></div>
-              <div id="chapterRules"></div>
-
-              <div class="formgrid2">
-                <div class="formgroup"><label>উৎস ফিল্টার</label><select id="pSource"><option value="">সকল উৎস</option><option>Board Questions</option><option>Own Questions</option><option>College Questions</option></select></div>
-                <div class="formgroup"><label>বোর্ড ফিল্টার</label><select id="pBoard"><option value="">সকল বোর্ড</option></select></div>
-              </div>
-            </div>
-          </div>
-
-          <div id="selectionWarnings" class="warn-box hidden"></div>
-          <button id="generate" class="primary full">⚡ প্রশ্নপত্র তৈরি করুন</button>
         </div>
 
-        <div class="card">
-          <div class="cardhead">
-            <div>
-              <h2>📄 প্রশ্নপত্র প্রিভিউ ও সরাসরি এডিটর</h2>
-              <small style="color:#64748b">💡 হেডিং বা যেকোনো প্রশ্নের লেখায় ক্লিক করে সরাসরি এডিট করুন; প্রশ্ন বদলাতে 🔄 চাপুন।</small>
+        <div>
+          <div class="card">
+            <div class="cardhead">
+              <div>
+                <h2>📄 প্রশ্নপত্র প্রিভিউ, এডিট ও এক্সপোর্ট</h2>
+                <small style="color:#64748b">💡 হেডিং বা যেকোনো প্রশ্নের লেখায় ক্লিক করে সরাসরি এডিট করুন; প্রশ্ন বদলাতে 🔄 চাপুন।</small>
+              </div>
+              <div class="rowgap">
+                <button id="insertPageBreakBtn" class="ghost" title="নতুন পেজ শুরু করুন">📄+ পেজ ব্রেক</button>
+                <button id="translateAllBtn" class="ghost" title="বাংলা ও ইংরেজি অনুবাদ">🌐 BN ↔ EN অনুবাদ</button>
+                <button id="savePaper" class="secondary">💾 সংরক্ষণ</button>
+                <button id="downloadDocxBtn" class="primary" style="background:#1d4ed8">📝 DOCX ডাউনলোড</button>
+                <button id="downloadPdfBtn" class="primary" style="background:#b91c1c">📕 PDF ডাউনলোড</button>
+                <button id="printPaper" class="secondary">🖨️ প্রিন্ট</button>
+              </div>
             </div>
-            <div class="rowgap">
-              <button id="insertPageBreakBtn" class="ghost" title="নির্বাচিত স্থানে নতুন পেজ শুরু করুন">📄+ পেজ ব্রেক</button>
-              <button id="translateAllBtn" class="ghost" title="বাংলা ও ইংরেজি অনুবাদ">🌐 BN ↔ EN অনুবাদ</button>
-              <button id="savePaper" class="secondary">💾 সংরক্ষণ</button>
-              <button id="downloadDocxBtn" class="primary" style="background:#1d4ed8">📝 DOCX ডাউনলোড</button>
-              <button id="downloadPdfBtn" class="primary" style="background:#b91c1c">📕 PDF ডাউনলোড</button>
-              <button id="printPaper" class="secondary">🖨️ প্রিন্ট</button>
+
+            <div class="toolbar-pro">
+              <select id="paperFont" title="ফন্ট নির্বাচন">
+                <option value="'Kalpurush', 'Times New Roman', serif" selected>Kalpurush + Times New Roman</option>
+                <option value="'Kalpurush', sans-serif">শুধু Kalpurush (বাংলা)</option>
+                <option value="'Times New Roman', serif">শুধু Times New Roman (English)</option>
+              </select>
+              <select id="optLayoutMode" title="MCQ অপশন সাজানোর ধরন">
+                <option value="side_by_side" selected>অপশন: পাশাপাশি (2-Col)</option>
+                <option value="stacked">অপশন: নিচে নিচে (1-Col)</option>
+              </select>
+              <select id="optSerialStyle" title="অপশন ও প্রশ্ন সিরিয়াল">
+                <option value="bn">সিরিয়াল: (ক) (খ) (গ) (ঘ)</option>
+                <option value="en_lower">সিরিয়াল: (a) (b) (c) (d)</option>
+                <option value="en_upper">সিরিয়াল: A. B. C. D.</option>
+              </select>
+              <select id="paperColumns" title="কলাম সংখ্যা">
+                <option value="1">১ কলাম</option>
+                <option value="2" selected>২ কলাম</option>
+                <option value="3">৩ কলাম</option>
+              </select>
+              <select id="colLineStyle" title="কলাম ডিভাইডার লাইন">
+                <option value="1px solid #475569" selected>কলাম লাইন: Solid</option>
+                <option value="1px dashed #64748b">কলাম লাইন: Dashed</option>
+                <option value="1px dotted #64748b">কলাম লাইন: Dotted</option>
+                <option value="none">কলাম লাইন: None</option>
+              </select>
+              <select id="colLineWidth" title="লাইনের পুরুত্ব">
+                <option value="1px" selected>Width: 1px</option>
+                <option value="1.5px">Width: 1.5px</option>
+                <option value="2px">Width: 2px</option>
+                <option value="3px">Width: 3px</option>
+              </select>
+              <select id="paperSize">
+                <option value="A4" selected>A4 পেজ</option>
+                <option value="Legal">Legal পেজ</option>
+              </select>
+              <select id="paperOrientation">
+                <option value="portrait">Portrait</option>
+                <option value="landscape">Landscape</option>
+              </select>
+              <select id="paperAlign">
+                <option value="left">Left</option>
+                <option value="justify" selected>Justify</option>
+              </select>
+              <select id="paperFontSize">
+                <option value="11">11pt</option>
+                <option value="12" selected>12pt</option>
+                <option value="13">13pt</option>
+                <option value="14">14pt</option>
+              </select>
+              <button id="clearPaperBtn" class="ghost">রিসেট</button>
+            </div>
+
+            <div id="paperStatsStrip" class="paper-stats hidden"></div>
+            <div id="paperPreview" class="paperpreview a4 portrait">
+              <div class="placeholder"><div>📄</div><b>প্রশ্ন নির্বাচন বা জেনারেট করে প্রশ্নপত্র দেখুন</b></div>
             </div>
           </div>
 
-          <div class="toolbar-pro">
-            <select id="paperFont" title="ফন্ট নির্বাচন">
-              <option value="'Kalpurush', 'Times New Roman', serif" selected>Kalpurush + Times New Roman</option>
-              <option value="'Kalpurush', sans-serif">শুধু Kalpurush (বাংলা)</option>
-              <option value="'Times New Roman', serif">শুধু Times New Roman (English)</option>
-            </select>
-            <select id="optLayoutMode" title="MCQ অপশন সাজানোর ধরন">
-              <option value="side_by_side" selected>অপশন: পাশাপাশি (2-Col)</option>
-              <option value="stacked">অপশন: নিচে নিচে (1-Col)</option>
-            </select>
-            <select id="optSerialStyle" title="অপশন ও প্রশ্ন সিরিয়াল">
-              <option value="bn">সিরিয়াল: (ক) (খ) (গ) (ঘ)</option>
-              <option value="en_lower">সিরিয়াল: (a) (b) (c) (d)</option>
-              <option value="en_upper">সিরিয়াল: A. B. C. D.</option>
-            </select>
-            <select id="paperColumns" title="কলাম সংখ্যা">
-              <option value="1">১ কলাম</option>
-              <option value="2" selected>২ কলাম</option>
-              <option value="3">৩ কলাম</option>
-            </select>
-            <select id="colLineStyle" title="কলাম ডিভাইডার লাইন">
-              <option value="1px solid #475569" selected>কলাম লাইন: Solid</option>
-              <option value="1px dashed #64748b">কলাম লাইন: Dashed</option>
-              <option value="1px dotted #64748b">কলাম লাইন: Dotted</option>
-              <option value="none">কলাম লাইন: None</option>
-            </select>
-            <select id="colLineWidth" title="লাইনের পুরুত্ব">
-              <option value="1px" selected>Width: 1px</option>
-              <option value="1.5px">Width: 1.5px</option>
-              <option value="2px">Width: 2px</option>
-              <option value="3px">Width: 3px</option>
-            </select>
-            <select id="paperSize">
-              <option value="A4" selected>A4 পেজ</option>
-              <option value="Legal">Legal পেজ</option>
-            </select>
-            <select id="paperOrientation">
-              <option value="portrait">Portrait</option>
-              <option value="landscape">Landscape</option>
-            </select>
-            <select id="paperAlign">
-              <option value="left">Left</option>
-              <option value="justify" selected>Justify</option>
-            </select>
-            <select id="paperFontSize">
-              <option value="11">11pt</option>
-              <option value="12" selected>12pt</option>
-              <option value="13">13pt</option>
-              <option value="14">14pt</option>
-            </select>
-            <button id="clearPaperBtn" class="ghost">রিসেট</button>
-          </div>
-
-          <div id="paperStatsStrip" class="paper-stats hidden"></div>
-          <div id="paperPreview" class="paperpreview a4 portrait">
-            <div class="placeholder"><div>📄</div><b>মোড (MCQ / CQ / CQ+MCQ) ও বিষয় নির্বাচন করে প্রশ্নপত্র তৈরি করুন</b></div>
+          <!-- Side / Below Filter & Tag Drawer for Adding Extra Filtered Questions -->
+          <div class="card">
+            <div class="cardhead">
+              <div>
+                <h2>🔎 ফিল্টার ও ট্যাগ দিয়ে অতিরিক্ত প্রশ্ন যুক্ত করুন</h2>
+                <p>বোর্ড, সাল, কঠিনতা, ধরন ও ট্যাগ দিয়ে ফিল্টার করে পছন্দের প্রশ্ন প্রশ্নপত্রে যোগ করুন।</p>
+              </div>
+            </div>
+            <div class="filters-grid">
+              <input id="pfSearch" placeholder="🔍 ট্যাগ বা প্রশ্ন খুঁজুন...">
+              <select id="pfBoard"><option value="">সব বোর্ড</option></select>
+              <input id="pfYear" type="number" placeholder="সাল">
+              <select id="pfDifficulty">
+                <option value="">সব মান</option>
+                <option>Easy</option><option>Medium</option><option>Hard</option>
+              </select>
+              <select id="pfType">
+                <option value="">সব ধরন</option>
+                <option>MCQ</option><option>CQ</option><option>Short Question</option><option>Broad Question</option>
+              </select>
+            </div>
+            <div id="pfResultsList" class="recent-list" style="max-height:260px;overflow-y:auto"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- 5. ACADEMIC SETUP VIEW -->
+    <!-- 5. MODEL TEST / MOCK EXAM VIEW -->
+    <section id="view-mocktest" class="view">
+      <div id="mockConfigCard" class="card">
+        <div class="cardhead">
+          <div>
+            <h2>⏱️ মডেল টেস্ট / মক পরীক্ষা</h2>
+            <p>অধ্যায়, প্রশ্নের সংখ্যা ও সময় নির্ধারণ করে অনলাইন MCQ মডেল টেস্ট দিন এবং সাথে সাথে ফলাফল ও ব্যাখ্যা দেখুন।</p>
+          </div>
+        </div>
+
+        <div class="filters-grid">
+          <div class="formgroup">
+            <label>শ্রেণি (Class)</label>
+            <select id="mtClass"><option value="">সব শ্রেণি</option></select>
+          </div>
+          <div class="formgroup">
+            <label>বিষয় (Subject)</label>
+            <select id="mtSubject"><option value="">সব বিষয়</option></select>
+          </div>
+          <div class="formgroup">
+            <label>অধ্যায় (Chapter)</label>
+            <select id="mtChapter"><option value="">সব অধ্যায়</option></select>
+          </div>
+          <div class="formgroup">
+            <label>প্রশ্নের সংখ্যা</label>
+            <input id="mtCount" type="number" min="1" max="100" value="10">
+          </div>
+          <div class="formgroup">
+            <label>সময় (মিনিট)</label>
+            <input id="mtMinutes" type="number" min="1" max="240" value="10">
+          </div>
+        </div>
+
+        <button type="button" id="startMockTestBtn" class="primary">▶ মডেল টেস্ট শুরু করুন</button>
+      </div>
+
+      <div id="mockExamArena" class="card hidden">
+        <div class="cardhead">
+          <div>
+            <h2 id="mockExamTitle">মডেল টেস্ট চলছে</h2>
+            <p id="mockExamMeta">মোট প্রশ্ন: 0</p>
+          </div>
+          <div class="rowgap">
+            <span id="mockTimerBadge" class="pill ok" style="font-size:14px;padding:7px 14px">⏳ ১০:০০</span>
+            <button type="button" id="submitMockTestBtn" class="primary">✔ পরীক্ষা সাবমিট করুন</button>
+            <button type="button" id="resetMockTestBtn" class="ghost">বাতিল</button>
+          </div>
+        </div>
+
+        <div id="mockQuestionsList" class="mock-q-list"></div>
+      </div>
+
+      <div id="mockResultCard" class="card hidden">
+        <div class="cardhead">
+          <div>
+            <h2>📊 মডেল টেস্ট ফলাফল ও উত্তরমালা</h2>
+            <p id="mockScoreSummary"></p>
+          </div>
+          <button type="button" id="retakeMockBtn" class="primary">↻ নতুন মডেল টেস্ট দিন</button>
+        </div>
+        <div id="mockReviewList" class="mock-q-list"></div>
+      </div>
+    </section>
+
+    <!-- 6. ACADEMIC SETUP VIEW -->
     <section id="view-setup" class="view">
       <div class="tabs">
         <button class="tab active" data-tab="classes">শ্রেণি (Classes)</button>
@@ -495,7 +692,7 @@
       </div>
     </section>
 
-    <!-- 6. SETTINGS & BACKUP VIEW -->
+    <!-- 7. SETTINGS & BACKUP VIEW -->
     <section id="view-settings" class="view">
       <div class="twocol">
         <div class="card">
