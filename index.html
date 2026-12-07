@@ -14,6 +14,171 @@
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* ১. প্রশ্ন সেটআপ গ্রিড পাশাপাশি ও কমপ্যাক্ট করা */
+    #pop-qsetup .formgrid4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px 14px;
+      margin-top: 10px;
+      align-items: end;
+    }
+    #pop-qsetup .formgroup {
+      margin-bottom: 0;
+    }
+    @media (max-width: 960px) {
+      #pop-qsetup .formgrid4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* ২. টুলবার ও মার্ক অন/অফ এবং সিরিয়াল বোল্ড স্টাইল */
+    .paper-format-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 10px;
+    }
+    .fmt-chip-btn {
+      padding: 4px 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .fmt-chip-btn:hover {
+      background: #eff6ff;
+      border-color: #2563eb;
+    }
+    .toggle-badge-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+    .answer-toggle-btn.active {
+      background: #15803d !important;
+      color: #ffffff !important;
+      border-color: #15803d !important;
+    }
+
+    /* CQ/MCQ মার্ক টগল ক্লাস */
+    .paperpreview.hide-cq-marks .cq-mark,
+    .paperpreview.hide-cq-marks .sub-mark,
+    .paperpreview.hide-cq-marks [data-mark-type="cq"] {
+      display: none !important;
+    }
+    .paperpreview.hide-mcq-marks .mcq-mark,
+    .paperpreview.hide-mcq-marks [data-mark-type="mcq"] {
+      display: none !important;
+    }
+
+    /* প্রশ্নের সিরিয়াল বোল্ড টগল */
+    .paperpreview.bold-serials .q-serial,
+    .paperpreview.bold-serials .q-num,
+    .paperpreview.bold-serials .mcq-serial,
+    .paperpreview.bold-serials .cq-serial {
+      font-weight: 700 !important;
+    }
+    .paperpreview.normal-serials .q-serial,
+    .paperpreview.normal-serials .q-num,
+    .paperpreview.normal-serials .mcq-serial,
+    .paperpreview.normal-serials .cq-serial {
+      font-weight: 400 !important;
+    }
+
+    /* ৩. উত্তরপত্র অন করলে সঠিক অপশন কালার ও হরাইজন্টাল উত্তরমালা টেবিল */
+    .paperpreview.show-answer-sheet .mcq-opt.correct-opt,
+    .paperpreview.show-answer-sheet .opt-item.correct,
+    .paperpreview.show-answer-sheet [data-correct="true"] {
+      background-color: #dcfce7 !important;
+      border: 1px solid #16a34a !important;
+      color: #14532d !important;
+      font-weight: 700 !important;
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    .horizontal-answer-sheet {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid #0f172a;
+      margin-top: 16px;
+      background: #ffffff;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .horizontal-answer-sheet.hidden {
+      display: none !important;
+    }
+    .has-title {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-right: 1.5px solid #0f172a;
+      background: #f1f5f9;
+      white-space: nowrap;
+    }
+    .has-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+      width: 100%;
+    }
+    .has-cell {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 3px 6px;
+      border-right: 1px solid #0f172a;
+      border-bottom: 1px solid #0f172a;
+      font-size: 12.5px;
+    }
+    .has-opt-circle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border: 1px solid #15803d;
+      border-radius: 50%;
+      background-color: #dcfce7;
+      color: #14532d;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    /* ৪. BN <-> EN অনুবাদের সময় অ্যালাইনমেন্ট ঠিক রাখা */
+    .paperpreview.lang-en,
+    body.lang-en .paperpreview {
+      font-family: 'Times New Roman', serif !important;
+      line-height: 1.42;
+    }
+    .paperpreview .paper-header-row,
+    .paperpreview .q-header-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      width: 100%;
+    }
+  </style>
 </head>
 <body>
 <div id="globalLoader" class="loader-overlay hidden">
@@ -494,13 +659,12 @@
               <button type="button" class="mode-pill active" data-pmode="CQ_MCQ">CQ + MCQ</button>
             </div>
             <small id="paperModeHint" class="muted"></small>
+            <!-- ৮টি বক্স পাশাপাশি ৪ কলামের গ্রিডে -->
             <div class="formgrid4">
               <div class="formgroup"><label>শ্রেণি (Class)</label><select id="pClass"></select></div>
               <div class="formgroup"><label>বিষয় (Subject)</label><select id="pSubject"></select></div>
               <div class="formgroup" id="mcqCountGroup"><label>MCQ সংখ্যা</label><input id="pMcqTarget" type="number" min="0" value="15"></div>
               <div class="formgroup" id="cqCountGroup"><label>CQ সংখ্যা</label><input id="pCqTarget" type="number" min="0" value="4"></div>
-            </div>
-            <div class="formgrid4" id="mcqCognitiveBox">
               <div class="formgroup"><label>বহুপদী MCQ</label><input id="polyMcqCount" type="number" min="0" value="3"></div>
               <div class="formgroup"><label>বহুপদী %</label><input id="polyMcqPct" type="number" min="0" max="100" value="0"></div>
               <div class="formgroup"><label>জ্ঞান %</label><input id="knowledgePct" type="number" min="0" max="100" value="40"></div>
@@ -511,8 +675,8 @@
                 </div>
               </div>
             </div>
-            <div style="margin-top:8px;">
-              <button id="generateBottomBtn" type="button" class="primary" onclick="$('generate').click()">⚡ প্রশ্নপত্র তৈরি করুন</button>
+            <div style="margin-top:10px;">
+              <button id="generateBottomBtn" type="button" class="primary" onclick="document.getElementById('generate').click()">⚡ প্রশ্নপত্র তৈরি করুন</button>
             </div>
           </div>
 
@@ -568,6 +732,31 @@
         </div>
 
         <div class="card preview-full-card">
+          <!-- নতুন ফরম্যাটিং বার: বোল্ড, ইটালিক, সিরিয়াল বোল্ড, CQ মার্ক, MCQ মার্ক ও উত্তরপত্র -->
+          <div class="paper-format-bar">
+            <button type="button" class="fmt-chip-btn" onclick="formatSelectionText('bold')" title="Bold"><b>B</b></button>
+            <button type="button" class="fmt-chip-btn" onclick="formatSelectionText('italic')" title="Italic"><i>I</i></button>
+
+            <label class="toggle-badge-label">
+              <input type="checkbox" id="toggleSerialBold" checked onchange="syncPaperDisplayOptions()">
+              <span>সিরিয়াল বোল্ড</span>
+            </label>
+
+            <label class="toggle-badge-label">
+              <input type="checkbox" id="toggleCqMarks" checked onchange="syncPaperDisplayOptions()">
+              <span>CQ মার্ক</span>
+            </label>
+
+            <label class="toggle-badge-label">
+              <input type="checkbox" id="toggleMcqMarks" onchange="syncPaperDisplayOptions()">
+              <span>MCQ মার্ক</span>
+            </label>
+
+            <button type="button" id="toggleAnswerSheetBtn" class="fmt-chip-btn answer-toggle-btn" onclick="toggleHorizontalAnswerSheet()">
+              ✅ উত্তরপত্র
+            </button>
+          </div>
+
           <div class="toolbar-pro">
             <select id="paperColumns" title="কলাম সংখ্যা">
               <option value="1">১ কলাম</option>
@@ -623,8 +812,13 @@
 
           <div id="paperStatsStrip" class="paper-stats hidden"></div>
           <div class="preview-fit-viewport" id="previewFitViewport">
-            <div id="paperPreview" class="paperpreview a4 portrait">
+            <div id="paperPreview" class="paperpreview a4 portrait bold-serials hide-mcq-marks">
               <div class="placeholder"><div>📄</div><b>শ্রেণি, বিষয় ও মোড নির্বাচন করে প্রশ্নপত্র তৈরি করুন অথবা "নিজে প্রশ্ন বাছুন" ব্যবহার করুন</b></div>
+            </div>
+            <!-- হরাইজন্টাল উত্তরমালা টেবিল (উত্তরপত্র বাটনে ক্লিক করলে দৃশ্যমান হবে) -->
+            <div id="horizontalAnswerSheet" class="horizontal-answer-sheet hidden">
+              <div class="has-title">উত্তরমালা</div>
+              <div id="horizontalAnswerGrid" class="has-grid"></div>
             </div>
           </div>
         </div>
@@ -904,5 +1098,105 @@
 
 <div id="toast" class="toast"></div>
 <script src="app.js"></script>
+<script>
+  // ফরম্যাটিং, মার্ক টগল, উত্তরপত্র ও নিরাপদ অনুবাদ হেল্পার
+  function formatSelectionText(cmd) {
+    const preview = document.getElementById('paperPreview');
+    if (!preview) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && preview.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      const tag = document.createElement(cmd === 'bold' ? 'strong' : 'em');
+      try {
+        range.surroundContents(tag);
+      } catch (e) {
+        preview.setAttribute('contenteditable', 'true');
+        document.execCommand(cmd, false, null);
+      }
+    } else {
+      preview.setAttribute('contenteditable', 'true');
+      document.execCommand(cmd, false, null);
+    }
+  }
+
+  function syncPaperDisplayOptions() {
+    const preview = document.getElementById('paperPreview');
+    if (!preview) return;
+    const boldSerial = document.getElementById('toggleSerialBold')?.checked;
+    const showCq = document.getElementById('toggleCqMarks')?.checked;
+    const showMcq = document.getElementById('toggleMcqMarks')?.checked;
+
+    preview.classList.toggle('bold-serials', !!boldSerial);
+    preview.classList.toggle('normal-serials', !boldSerial);
+    preview.classList.toggle('hide-cq-marks', !showCq);
+    preview.classList.toggle('hide-mcq-marks', !showMcq);
+  }
+
+  function toggleHorizontalAnswerSheet() {
+    const preview = document.getElementById('paperPreview');
+    const sheet = document.getElementById('horizontalAnswerSheet');
+    const grid = document.getElementById('horizontalAnswerGrid');
+    const btn = document.getElementById('toggleAnswerSheetBtn');
+    if (!preview || !sheet || !grid) return;
+
+    const isActive = preview.classList.toggle('show-answer-sheet');
+    if (btn) btn.classList.toggle('active', isActive);
+
+    if (isActive) {
+      // প্রিভিউতে থাকা MCQ প্রশ্ন ও সঠিক উত্তর সংগ্রহ করে হরাইজন্টাল টেবিলে সাজানো
+      const mcqNodes = preview.querySelectorAll('.mcq-item, .q-item[data-type="MCQ"], [data-qtype="MCQ"]');
+      const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+      const toBn = (n) => String(n).replace(/\d/g, d => bnDigits[d]);
+      const isEn = preview.classList.contains('lang-en') || document.body.classList.contains('lang-en');
+
+      let cellsHtml = '';
+      if (mcqNodes.length > 0) {
+        mcqNodes.forEach((node, idx) => {
+          const serial = isEn ? String(idx + 1) : toBn(idx + 1);
+          const correctEl = node.querySelector('[data-correct="true"], .correct-opt, .correct');
+          let ansText = node.getAttribute('data-answer') || '';
+          if (!ansText && correctEl) {
+            const match = correctEl.textContent.trim().match(/^\(?([কখগঘa-dA-D])\)?/);
+            ansText = match ? match[1] : (isEn ? 'a' : 'ক');
+          }
+          if (!ansText) ansText = isEn ? 'a' : 'ক';
+          cellsHtml += `<div class="has-cell"><span><b>${serial}</b></span><span class="has-opt-circle">${ansText}</span></div>`;
+        });
+      } else {
+        // যদি ডাইনামিক স্টেটে থাকে (window.currentPaperMcqs বা ইত্যাদি)
+        const list = window.currentPaper?.mcqs || window.generatedMcqs || [];
+        list.forEach((m, idx) => {
+          const serial = isEn ? String(idx + 1) : toBn(idx + 1);
+          const ans = m.correct || m.answer || (isEn ? 'a' : 'ক');
+          cellsHtml += `<div class="has-cell"><span><b>${serial}</b></span><span class="has-opt-circle">${ans}</span></div>`;
+        });
+      }
+
+      if (cellsHtml) {
+        grid.innerHTML = cellsHtml;
+      }
+      sheet.classList.remove('hidden');
+    } else {
+      sheet.classList.add('hidden');
+    }
+  }
+
+  // BN <-> EN অনুবাদের সময় ক্লাস ও অ্যালাইনমেন্ট সুরক্ষিত রাখা
+  document.addEventListener('DOMContentLoaded', () => {
+    syncPaperDisplayOptions();
+    const translateBtn = document.getElementById('translateAllBtn');
+    if (translateBtn) {
+      translateBtn.addEventListener('click', () => {
+        setTimeout(() => {
+          const preview = document.getElementById('paperPreview');
+          if (!preview) return;
+          const hasEnglish = /[A-Za-z]{4,}/.test(preview.textContent || '');
+          preview.classList.toggle('lang-en', hasEnglish);
+          syncPaperDisplayOptions();
+        }, 150);
+      });
+    }
+  });
+</script>
 </body>
 </html>
