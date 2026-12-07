@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Question Bank Pro</title><meta name="theme-color" content="#101d35">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head><body>
+<div class="shell">
+<aside class="sidebar" id="sidebar">
+ <div class="brand"><div class="brandmark">Q</div><div><b>Question Bank Pro</b><small>COMPLETE WORKSPACE</small></div></div>
+ <div class="navlabel">WORKSPACE</div>
+ <nav>
+  <button class="nav active" data-view="dashboard">▦ <span data-en="Dashboard" data-bn="ড্যাশবোর্ড">Dashboard</span></button>
+  <button class="nav" data-view="bank">✎ <span data-en="Question Bank" data-bn="প্রশ্ন ব্যাংক">Question Bank</span></button>
+  <button class="nav" data-view="paper">▤ <span data-en="Paper Generator" data-bn="প্রশ্নপত্র তৈরি">Paper Generator</span></button>
+  <button class="nav" data-view="setup">⚙ <span data-en="Academic Setup" data-bn="একাডেমিক সেটআপ">Academic Setup</span></button>
+  <button class="nav" data-view="settings">☷ <span data-en="Settings & Backup" data-bn="সেটিংস ও ব্যাকআপ">Settings & Backup</span></button>
+ </nav>
+ <div class="sidebottom"><div class="dbbox"><b>☁ Google Sheets</b><p id="sideStatus">Not connected</p><small>Cloud database</small></div><div class="user"><span>QB</span><div><b>Workspace Admin</b><small>Administrator</small></div></div></div>
+</aside>
+<main class="main">
+<header class="top"><button id="menu" class="menubtn">☰</button><div class="crumb">Question Bank Pro <b>/</b> <strong id="crumb">Dashboard</strong></div><div class="topright"><span class="status" id="status">Not connected</span><button id="lang" class="lang">বাংলা</button></div></header>
+
+<section class="view active" id="view-dashboard">
+ <div class="heading"><div><label>OVERVIEW</label><h1 data-en="Your question workspace" data-bn="আপনার প্রশ্ন ব্যবস্থাপনা">Your question workspace</h1><p data-en="Manage your academic content and build exam papers." data-bn="এক জায়গা থেকে প্রশ্ন সংরক্ষণ, সাজানো ও প্রশ্নপত্র তৈরি করুন।">Manage your academic content and build exam papers.</p></div><button class="primary" data-goto="bank">＋ Add Question</button></div>
+ <div class="stats">
+  <article><small>Total Questions</small><b id="sQuestions">0</b><span>Question repository</span></article><article><small>Subjects</small><b id="sSubjects">0</b><span>Academic subjects</span></article><article><small>Chapters</small><b id="sChapters">0</b><span>Organized chapters</span></article><article><small>Saved Papers</small><b id="sPapers">0</b><span>Generated papers</span></article>
+ </div>
+ <div class="dashgrid"><div class="panel"><div class="paneltitle"><div><h2>Get started</h2><p>Complete the setup and start building your bank.</p></div><span class="tag">ALL-IN-ONE</span></div>
+ <div class="steps"><button data-goto="settings"><i>01</i><span><b>Connect Google Sheets</b><small>Set your Apps Script Web App URL</small></span>→</button><button data-goto="setup"><i>02</i><span><b>Set up subjects and chapters</b><small>Build your academic structure</small></span>→</button><button data-goto="bank"><i>03</i><span><b>Add or bulk-upload questions</b><small>Use the editor or Excel template</small></span>→</button><button data-goto="paper"><i>04</i><span><b>Generate an exam paper</b><small>Select by chapter and difficulty percentage</small></span>→</button></div></div>
+ <div class="panel"><div class="paneltitle"><div><h2>Question types</h2><p>Supported in the question repository</p></div></div><div class="typegrid"><span>MCQ</span><span>CQ</span><span>Short Question</span><span>Broad Question</span><span>Image-based</span></div><div class="hint">Paper layout supports single, double and three columns with alignment and print controls.</div></div></div>
+ <div class="notice">ⓘ <span><b>Deployment note:</b> This is a functional starter system. Before opening it as a public SaaS, add verified user login, role-based access, quotas and production-grade API security. Do not store confidential student records in an unrestricted deployment.</span></div>
+</section>
+
+<section class="view" id="view-bank">
+ <div class="heading"><div><label>CONTENT LIBRARY</label><h1>Question Bank</h1><p>Add, edit, search, filter and import your questions.</p></div><div class="headbuttons"><button class="light" id="templateBtn">⇩ Excel Template</button><button class="light" id="importBtn">⇧ Bulk Upload</button><button class="primary" id="newQuestion">＋ Add Question</button><input type="file" id="excelFile" accept=".xlsx,.xls,.csv" hidden></div></div>
+ <div class="panel">
+  <div class="filters">
+   <input id="search" placeholder="Search question text, board, year or tag...">
+   <select id="fType"><option value="">All types</option><option>MCQ</option><option>CQ</option><option>Short Question</option><option>Broad Question</option><option>Image-based Question</option></select>
+   <select id="fSubject"><option value="">All subjects</option></select><select id="fChapter"><option value="">All chapters</option></select>
+   <select id="fBoard"><option value="">All sources</option><option>Board</option><option>School</option><option>College</option><option>Own</option></select>
+   <select id="fDifficulty"><option value="">All difficulty</option><option>Easy</option><option>Medium</option><option>Hard</option></select>
+  </div>
+  <div class="tablemeta"><span id="questionCount">0 questions</span><button class="light small" id="exportBtn">Export filtered Excel</button></div>
+  <div class="tablewrap"><table><thead><tr><th>QUESTION</th><th>TYPE</th><th>SUBJECT / CHAPTER</th><th>SOURCE / YEAR</th><th>DIFFICULTY</th><th>ACTIONS</th></tr></thead><tbody id="questionRows"></tbody></table></div>
+  <div id="bankEmpty" class="empty">No questions found. Add a question or import an Excel file.</div>
+ </div>
+</section>
+
+<section class="view" id="view-paper">
+ <div class="heading"><div><label>EXAM BUILDER</label><h1>Automatic Paper Generator</h1><p>Build a question paper using chapter and difficulty distribution.</p></div><button class="primary" id="generate">✦ Generate Paper</button></div>
+ <div class="papergrid">
+  <div class="panel">
+   <div class="paneltitle"><div><h2>1. Exam information</h2><p>Set the paper identity and structure.</p></div></div>
+   <div class="formgrid">
+    <label>Institution name<input id="pInstitution" value="Your Institution"></label><label>Exam name<input id="pExam" placeholder="e.g. Half Yearly Examination"></label>
+    <label>Class<select id="pClass"></select></label><label>Subject<select id="pSubject"></select></label>
+    <label>Full marks<input id="pMarks" type="number" min="1" value="100"></label><label>Time<input id="pTime" placeholder="e.g. 3 hours"></label>
+   </div>
+   <div class="paneltitle sub"><div><h2>2. Question selection</h2><p>Choose question type and marks.</p></div></div>
+   <div class="selection" id="typeSelection">
+    <div class="selrow"><label><input type="checkbox" value="MCQ" checked> MCQ</label><input type="number" data-type-marks="MCQ" value="20" min="0" placeholder="Marks"></div>
+    <div class="selrow"><label><input type="checkbox" value="CQ" checked> CQ</label><input type="number" data-type-marks="CQ" value="40" min="0" placeholder="Marks"></div>
+    <div class="selrow"><label><input type="checkbox" value="Short Question"> Short Question</label><input type="number" data-type-marks="Short Question" value="20" min="0" placeholder="Marks"></div>
+    <div class="selrow"><label><input type="checkbox" value="Broad Question"> Broad Question</label><input type="number" data-type-marks="Broad Question" value="20" min="0" placeholder="Marks"></div>
+   </div>
+   <div class="paneltitle sub"><div><h2>3. Chapter distribution (%)</h2><p>Percentages are normalized if their total is not 100.</p></div><button class="light small" id="addChapterRule">＋ Add chapter</button></div>
+   <div id="chapterRules" class="rules"></div>
+   <div class="paneltitle sub"><div><h2>4. Difficulty distribution (%)</h2></div></div>
+   <div class="difficulty"><label>Easy <input id="easyPct" type="number" min="0" max="100" value="30"></label><label>Medium <input id="mediumPct" type="number" min="0" max="100" value="40"></label><label>Hard <input id="hardPct" type="number" min="0" max="100" value="30"></label></div>
+   <div class="formgrid extra"><label>Question source<select id="pSource"><option value="">Any source</option><option>Board</option><option>School</option><option>College</option><option>Own</option></select></label><label>Board year (optional)<input id="pYear" placeholder="e.g. 2024"></label></div>
+   <p class="micro">The generator selects questions from available matching records. If a category has too few questions, it will use the closest available matches and report the result.</p>
+  </div>
+  <div class="panel previewpanel"><div class="paneltitle"><div><h2>Paper preview</h2><p>Generate first, then edit the layout and print.</p></div></div>
+   <div class="layouttools"><label>Columns <select id="paperColumns"><option value="1">Single</option><option value="2" selected>Double</option><option value="3">Three</option></select></label><label>Alignment <select id="paperAlign"><option value="left">Left</option><option value="justify" selected>Justify</option><option value="center">Center</option></select></label><label>Font size <select id="paperFont"><option>11</option><option selected>12</option><option>13</option><option>14</option><option>15</option></select></label></div>
+   <div class="preview-actions"><button class="light small" id="savePaper">Save paper</button><button class="light small" id="printPaper">Print / PDF</button></div>
+   <div id="paperPreview" class="paperpreview"><div class="placeholder"><div>▤</div><b>Your generated paper appears here</b><span>Complete the exam settings and click Generate Paper.</span></div></div>
+   <div class="paperfooter"><button class="light small" id="collapseAll">Collapse sections</button><button class="light small" id="expandAll">Expand sections</button></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="view-setup">
+ <div class="heading"><div><label>ACADEMIC STRUCTURE</label><h1>Academic Setup</h1><p>Manage subjects, classes, chapters and topics.</p></div></div>
+ <div class="tabs"><button class="tab active" data-tab="subjects">Subjects</button><button class="tab" data-tab="classes">Classes</button><button class="tab" data-tab="chapters">Chapters</button><button class="tab" data-tab="topics">Topics</button></div>
+ <div class="panel"><div class="tablemeta"><b id="setupTitle">Subjects</b><button class="primary" id="addAcademic">＋ Add</button></div><div class="tablewrap"><table><thead id="setupHead"></thead><tbody id="setupRows"></tbody></table></div><div class="empty" id="setupEmpty">No records yet. Add your first item.</div></div>
+</section>
+
+<section class="view" id="view-settings">
+ <div class="heading"><div><label>CONFIGURATION</label><h1>Settings & Backup</h1><p>Connect your Google Sheets database and manage backup exports.</p></div></div>
+ <div class="settingsgrid"><div class="panel"><div class="paneltitle"><div><h2>Google Apps Script connection</h2><p>Paste your deployed Web App URL ending with /exec.</p></div></div><label class="full-label">WEB APP URL<input id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec"></label><div class="rowbuttons"><button class="primary" id="saveUrl">Save URL</button><button class="light" id="testUrl">Test connection</button></div><div id="connectMsg" class="connectmsg">Not tested yet.</div></div>
+ <div class="panel"><div class="paneltitle"><div><h2>Database and backup</h2><p>Google Sheets is the primary data store.</p></div></div><div class="backupitem"><b>1. Initialize database</b><small>Run setupDatabase() once in Apps Script.</small></div><div class="backupitem"><b>2. Deploy Web App</b><small>Execute as you; use appropriate access settings.</small></div><div class="backupitem"><b>3. Export question bank</b><small>Download all currently loaded questions as Excel.</small></div><button class="light" id="backupAll">⇩ Export question backup</button></div></div>
+ <div class="notice warning">⚠ <span><b>Important security limitation:</b> The included prototype API uses JSONP GET requests so GitHub Pages can communicate with Apps Script without a CORS preflight. Do not treat a public deployment as secure multi-tenant SaaS. Before public commercial use, implement authentication, per-user authorization, secure POST upload service, rate limits and audit controls.</span></div>
+</section>
+<footer>Question Bank Pro <span>•</span> Complete Starter Build <span>•</span> <span id="year"></span></footer>
+</main></div>
+
+<div class="overlay hidden" id="modal"><div class="modal"><div class="modalhead"><div><label id="modalLabel">QUESTION EDITOR</label><h2 id="modalTitle">Add question</h2></div><button id="closeModal" class="x">×</button></div><form id="questionForm"><div id="questionFields"></div><div class="modalfoot"><button type="button" class="light" id="cancelModal">Cancel</button><button class="primary" type="submit">Save question</button></div></form></div></div>
+<div class="overlay hidden" id="academicModal"><div class="modal compact"><div class="modalhead"><div><label>ACADEMIC SETUP</label><h2 id="academicModalTitle">Add subject</h2></div><button id="closeAcademic" class="x">×</button></div><form id="academicForm"><div id="academicFields"></div><div class="modalfoot"><button type="button" class="light" id="cancelAcademic">Cancel</button><button class="primary">Save</button></div></form></div></div>
+<div id="toast" class="toast"></div>
+<script src="app.js"></script>
+</body></html>
