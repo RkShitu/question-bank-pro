@@ -1,13 +1,13 @@
 :root {
-  --bg: #f1f5f9;
+  --bg: #eef2f7;
   --card: #ffffff;
   --ink: #0f172a;
-  --muted: #64748b;
-  --line: #e2e8f0;
+  --muted: #475569;
+  --line: #cbd5e1;
   --primary: #1d4ed8;
   --primary-soft: #eff6ff;
   --sidebar: #0f172a;
-  --sidebar-ink: #cbd5e1;
+  --sidebar-ink: #e2e8f0;
   --radius: 12px;
 }
 
@@ -20,18 +20,19 @@ body {
   font-family: 'Kalpurush', 'Hind Siliguri', 'Inter', system-ui, sans-serif;
   background: var(--bg);
   color: var(--ink);
-  font-size: 14px;
+  font-size: 14.5px;
+  line-height: 1.5;
 }
 
 .hidden {
   display: none !important;
 }
 
-/* Loader */
+/* Loader (Only used for initial DB connect) */
 .loader-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(15, 23, 42, 0.45);
   display: grid;
   place-items: center;
   z-index: 9999;
@@ -40,15 +41,15 @@ body {
 
 .loader-box {
   background: #fff;
-  padding: 22px 32px;
+  padding: 20px 30px;
   border-radius: 14px;
   text-align: center;
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
 }
 
 .spinner {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border: 4px solid #e2e8f0;
   border-top-color: var(--primary);
   border-radius: 50%;
@@ -60,6 +61,60 @@ body {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Non-blocking Background / Side Task Dock */
+.bg-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 66px;
+  width: 310px;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.28);
+  z-index: 2500;
+}
+
+.bg-dock-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.bg-mini-btn {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  padding: 2px 7px;
+  font-size: 11px;
+  border-radius: 6px;
+}
+
+.bg-progress-bar {
+  height: 8px;
+  background: #1e293b;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+#bgTaskFill {
+  height: 100%;
+  width: 0%;
+  background: #22c55e;
+  transition: width 0.25s;
+}
+
+.bg-dock-sub {
+  color: #cbd5e1;
+  font-size: 12px;
+  display: block;
 }
 
 /* Shell & Sidebar */
@@ -112,7 +167,7 @@ body {
 
 .navlabel {
   font-size: 11px;
-  color: #64748b;
+  color: #94a3b8;
   font-weight: 600;
   margin: 16px 8px 8px;
 }
@@ -124,7 +179,7 @@ body {
 
 .nav {
   background: transparent;
-  color: #cbd5e1;
+  color: #e2e8f0;
   border: 0;
   padding: 10px 12px;
   border-radius: 9px;
@@ -170,7 +225,7 @@ body {
 }
 
 .connstate {
-  color: #f87171;
+  color: #fca5a5;
   font-weight: 600;
 }
 
@@ -322,6 +377,7 @@ textarea {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #fff;
+  color: var(--ink);
 }
 
 input:focus,
@@ -352,7 +408,7 @@ textarea {
   border-radius: var(--radius);
   padding: 18px;
   margin-bottom: 18px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
 }
 
 .cardhead {
@@ -366,13 +422,14 @@ textarea {
 
 .cardhead h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 17.5px;
+  color: #0f172a;
 }
 
 .cardhead p {
   margin: 3px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 /* Hero & Stats */
@@ -396,8 +453,8 @@ textarea {
 
 .hero p {
   margin: 0;
-  opacity: 0.9;
-  font-size: 13px;
+  opacity: 0.92;
+  font-size: 13.5px;
 }
 
 .heroactions {
@@ -407,7 +464,7 @@ textarea {
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 12px;
   margin-bottom: 18px;
 }
@@ -417,19 +474,20 @@ textarea {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 14px;
-  border-top: 3px solid #94a3b8;
+  border-top: 3px solid #64748b;
 }
 
 .stat span {
-  font-size: 12px;
-  color: var(--muted);
-  font-weight: 600;
+  font-size: 12.5px;
+  color: #334155;
+  font-weight: 700;
 }
 
 .stat b {
   display: block;
   font-size: 24px;
   margin-top: 4px;
+  color: #0f172a;
 }
 
 .stat.blue { border-top-color: #2563eb; }
@@ -439,7 +497,7 @@ textarea {
 .stat.purple { border-top-color: #7c3aed; }
 .stat.rose { border-top-color: #e11d48; }
 
-/* Drilldown */
+/* Drilldown & Clear Class Cards */
 .drill-crumb {
   display: flex;
   gap: 6px;
@@ -448,10 +506,11 @@ textarea {
 }
 
 .chip-btn {
-  padding: 4px 10px;
-  font-size: 12px;
+  padding: 4px 11px;
+  font-size: 12.5px;
   border-radius: 999px;
   background: #f1f5f9;
+  color: #0f172a;
 }
 
 .chip-btn.active {
@@ -462,20 +521,22 @@ textarea {
 
 .drill-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
 }
 
 .drill-card {
-  border: 1px solid var(--line);
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid #1d4ed8;
   border-radius: 10px;
-  padding: 14px;
+  padding: 15px;
   cursor: pointer;
   background: #f8fafc;
   transition: 0.15s;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
 }
 
 .drill-card:hover {
@@ -486,20 +547,25 @@ textarea {
 
 .drill-card b {
   display: block;
-  font-size: 15px;
+  font-size: 15.5px;
+  color: #0f172a;
+  margin-bottom: 2px;
 }
 
 .drill-card small {
-  color: var(--muted);
+  color: #334155;
+  font-size: 12.5px;
 }
 
 .drill-card .dc-count {
-  background: #fff;
-  border: 1px solid var(--line);
-  padding: 4px 9px;
+  background: #ffffff;
+  border: 1px solid #94a3b8;
+  color: #0f172a;
+  padding: 5px 10px;
   border-radius: 999px;
   font-weight: 700;
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .twocol {
@@ -510,13 +576,14 @@ textarea {
 
 .recent-list {
   display: grid;
-  gap: 8px;
+  gap: 9px;
 }
 
 .recent-item {
-  padding: 10px 12px;
-  border: 1px solid var(--line);
+  padding: 11px 13px;
+  border: 1px solid #cbd5e1;
   border-radius: 8px;
+  background: #f8fafc;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -525,11 +592,12 @@ textarea {
 
 .recent-item b {
   display: block;
-  font-size: 13px;
+  font-size: 13.5px;
+  color: #0f172a;
 }
 
 .recent-item small {
-  color: var(--muted);
+  color: #475569;
   font-size: 12px;
 }
 
@@ -541,7 +609,7 @@ textarea {
 }
 
 .tpl-card {
-  border: 1px solid var(--line);
+  border: 1px solid #cbd5e1;
   border-radius: 12px;
   padding: 15px;
   background: #f8fafc;
@@ -560,6 +628,7 @@ textarea {
 }
 
 .tpl-badge.mcq { background: #dbeafe; color: #1e40af; }
+.tpl-badge.poly { background: #ccfbf1; color: #0f766e; }
 .tpl-badge.cq { background: #ede9fe; color: #5b21b6; }
 .tpl-badge.sq { background: #dcfce7; color: #166534; }
 .tpl-badge.broad { background: #fef3c7; color: #92400e; }
@@ -568,12 +637,13 @@ textarea {
 .tpl-card h3 {
   margin: 0 0 6px;
   font-size: 15px;
+  color: #0f172a;
 }
 
 .tpl-card p {
   margin: 0 0 12px;
   font-size: 12px;
-  color: var(--muted);
+  color: #475569;
   line-height: 1.5;
   flex: 1;
 }
@@ -606,24 +676,6 @@ textarea {
   gap: 10px;
 }
 
-.progress-wrap {
-  margin: 10px 0;
-}
-
-.progress-bar {
-  height: 10px;
-  background: #cbd5e1;
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-#bulkProgressFill {
-  height: 100%;
-  width: 0%;
-  background: #16a34a;
-  transition: width 0.25s;
-}
-
 .summary-report {
   background: #fff;
   border: 1px solid #cbd5e1;
@@ -650,6 +702,7 @@ textarea {
   border-radius: 8px;
   font-size: 13px;
   cursor: pointer;
+  background: #fff;
 }
 
 .chk-pill input {
@@ -688,7 +741,7 @@ table {
 th,
 td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #e2e8f0;
   text-align: left;
   vertical-align: top;
   font-size: 13px;
@@ -697,7 +750,7 @@ td {
 th {
   background: #f8fafc;
   font-weight: 700;
-  color: #334155;
+  color: #1e293b;
 }
 
 .badge {
@@ -756,7 +809,7 @@ th {
 /* Paper Generator & 3-Mode Selector */
 .papergrid {
   display: grid;
-  grid-template-columns: 360px 1fr;
+  grid-template-columns: 365px 1fr;
   gap: 18px;
   align-items: start;
 }
@@ -797,7 +850,7 @@ th {
   padding: 8px 6px;
   font-size: 12px;
   background: #f8fafc;
-  color: #334155;
+  color: #1e293b;
   border: 1px solid #cbd5e1;
   text-align: center;
 }
@@ -812,7 +865,7 @@ th {
   display: block;
   font-size: 12px;
   font-weight: 600;
-  color: #334155;
+  color: #1e293b;
   margin-bottom: 4px;
 }
 
@@ -874,7 +927,7 @@ th {
   flex-wrap: wrap;
 }
 
-/* Printable Paper Canvas + Half-Page Split & Auto Page Break */
+/* Printable Paper Canvas + Option Layout (Side-by-Side / Stacked) */
 .paperpreview {
   border: 1px solid #cbd5e1;
   background: #fff;
@@ -950,7 +1003,6 @@ th {
   margin-top: 3px;
 }
 
-/* Half-page split zones for CQ + MCQ */
 .half-zone {
   min-height: 44%;
   padding-bottom: 10px;
@@ -963,7 +1015,7 @@ th {
 }
 
 .paperbody {
-  column-gap: 24px;
+  column-gap: 22px;
   column-rule: 1px solid #475569;
 }
 
@@ -1021,9 +1073,18 @@ th {
 .opts {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 3px 10px;
+  gap: 4px 10px;
   margin-top: 4px;
-  padding-left: 12px;
+  padding-left: 10px;
+}
+
+.opts.stacked {
+  grid-template-columns: 1fr;
+  gap: 3px;
+}
+
+.opts > div {
+  word-break: break-word;
 }
 
 .subqs {
@@ -1053,6 +1114,30 @@ th {
 .placeholder div {
   font-size: 36px;
   margin-bottom: 8px;
+}
+
+/* Same-Chapter Replace Picker */
+.replace-list {
+  display: grid;
+  gap: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.replace-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.replace-item:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 /* Modals & Rich Math Editor */
@@ -1204,7 +1289,8 @@ th {
   .cardhead,
   .toolbar-pro,
   .paper-stats,
-  .qtools {
+  .qtools,
+  .bg-dock {
     display: none !important;
   }
 
