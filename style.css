@@ -28,7 +28,7 @@ body {
   display: none !important;
 }
 
-/* Loader (Only used for initial DB connect) */
+/* Loader */
 .loader-overlay {
   position: fixed;
   inset: 0;
@@ -806,10 +806,96 @@ th {
   color: var(--muted);
 }
 
-/* Paper Generator & 3-Mode Selector */
+/* Paper Generator Choice & Manual Card Selector */
+.choice-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.choice-box {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 22px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: 0.15s;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice-box:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  transform: translateY(-2px);
+}
+
+.choice-icon {
+  font-size: 28px;
+}
+
+.choice-box h3 {
+  margin: 0;
+  font-size: 17px;
+  color: #0f172a;
+}
+
+.choice-box p {
+  margin: 0 0 8px;
+  color: #475569;
+  font-size: 13px;
+  flex: 1;
+}
+
+.manual-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.manual-cards-list {
+  display: grid;
+  gap: 10px;
+}
+
+.pick-q-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 13px 15px;
+  background: #fff;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  cursor: pointer;
+  transition: 0.12s;
+}
+
+.pick-q-card:hover {
+  border-color: #3b82f6;
+  background: #f8fafc;
+}
+
+.pick-q-card.checked {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.pick-q-card input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
 .papergrid {
   display: grid;
-  grid-template-columns: 365px 1fr;
+  grid-template-columns: 350px 1fr;
   gap: 18px;
   align-items: start;
 }
@@ -927,7 +1013,7 @@ th {
   flex-wrap: wrap;
 }
 
-/* Printable Paper Canvas + Option Layout (Side-by-Side / Stacked) */
+/* Printable Paper Canvas */
 .paperpreview {
   border: 1px solid #cbd5e1;
   background: #fff;
@@ -936,7 +1022,7 @@ th {
   min-height: 760px;
   transform-origin: top left;
   transition: 0.15s;
-  font-family: 'Kalpurush', 'Times New Roman', serif;
+  font-family: 'Kalpurush', 'Hind Siliguri', 'Times New Roman', serif;
 }
 
 .paperpreview.a4 {
@@ -1116,6 +1202,49 @@ th {
   margin-bottom: 8px;
 }
 
+/* Model Test Styles */
+.mock-q-list {
+  display: grid;
+  gap: 12px;
+}
+
+.mock-q-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 15px;
+  background: #f8fafc;
+}
+
+.mock-opt-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  padding: 8px 12px;
+  margin-top: 6px;
+  border-radius: 8px;
+}
+
+.mock-opt-btn.selected {
+  background: #eff6ff;
+  border-color: #1d4ed8;
+}
+
+.mock-opt-btn.correct {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
+}
+
+.mock-opt-btn.wrong {
+  background: #fee2e2;
+  border-color: #dc2626;
+  color: #7f1d1d;
+}
+
 /* Same-Chapter Replace Picker */
 .replace-list {
   display: grid;
@@ -1273,7 +1402,8 @@ th {
 
   .papergrid,
   .twocol,
-  .qformgrid {
+  .qformgrid,
+  .choice-cards-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -1290,7 +1420,8 @@ th {
   .toolbar-pro,
   .paper-stats,
   .qtools,
-  .bg-dock {
+  .bg-dock,
+  #paperSetupWorkspace > div > .card:last-child {
     display: none !important;
   }
 
