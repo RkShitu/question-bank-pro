@@ -710,12 +710,30 @@ $("retakeMockBtn").onclick = () => {
 
 /* 2. SEPARATE BULK EXCEL TEMPLATES & NON-BLOCKING BACKGROUND UPLOAD */
 const TEMPLATES = {
-  MCQ: [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "১ ফ্যারাডে সমান কত কুলম্ব?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Correct Answer": "A", Explanation: "1 mole electron = 96500 C", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "faraday" }],
-  MCQ_POLY: [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Question: "তড়িৎ বিশ্লেষ্যের ক্ষেত্রে—", "Statement i": "এটি দ্রবণে আয়ন উৎপন্ন করে", "Statement ii": "তড়িৎ পরিবহন করে", "Statement iii": "গলিত অবস্থায় পরিবাহী হয়", Footer: "নিচের কোনটি সঠিক?", "Option A": "i ও ii", "Option B": "i ও iii", "Option C": "ii ও iii", "Option D": "i, ii ও iii", "Correct Answer": "D", Marks: 1, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "poly" }],
-  CQ: [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Galvanic Cell", "Main Question": "Zn(s) | Zn2+(aq) || Cu2+(aq) | Cu(s) কোষটি লক্ষ্য কর।", "Sub Question A": "তড়িৎদ্বার বিভব কী?", "Sub Question B": "লবণ সেতুর ভূমিকা লেখ।", "Sub Question C": "কোষটির EMF নির্ণয় কর।", "Sub Question D": "বিক্রিয়াটি স্বতঃস্ফূর্ত হবে কি না বিশ্লেষণ কর।", Marks: 10, Difficulty: "Medium", Board: "Chattogram", Year: 2023, Source: "Board Questions", Language: "Bangla", Tags: "galvanic" }],
-  "Short Question": [{ Class: "Class 10", Subject: "Physics", Chapter: "Motion", Topic: "Acceleration", Question: "ত্বরণ কাকে বলে? এর একক ও মাত্রা লেখ।", Marks: 2, Difficulty: "Easy", Board: "Rajshahi", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "motion" }],
-  "Broad Question": [{ Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "বেনজিনের নাইট্রেশন বিক্রিয়ার কৌশল বর্ণনা কর।", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "Bangla", Tags: "organic" }],
-  "Image-based Question": [{ Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram" }]
+  MCQ: [
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "১ ফ্যারাডে সমান কত কুলম্ব?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Correct Answer": "A", Explanation: "1 mole electron = 96500 C", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "faraday" },
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "1 Faraday is equal to how many Coulombs?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Correct Answer": "A", Explanation: "1 mole electron = 96500 C", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "English", Tags: "faraday, english-version" }
+  ],
+  MCQ_POLY: [
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Question: "তড়িৎ বিশ্লেষ্যের ক্ষেত্রে—", "Statement i": "এটি দ্রবণে আয়ন উৎপন্ন করে", "Statement ii": "তড়িৎ পরিবহন করে", "Statement iii": "গলিত অবস্থায় পরিবাহী হয়", Footer: "নিচের কোনটি সঠিক?", "Option A": "i ও ii", "Option B": "i ও iii", "Option C": "ii ও iii", "Option D": "i, ii ও iii", "Correct Answer": "D", Marks: 1, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "poly" },
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Question: "In case of electrolytes—", "Statement i": "Produces ions in solution", "Statement ii": "Conducts electricity", "Statement iii": "Conducts in molten state", Footer: "Which one is correct?", "Option A": "i & ii", "Option B": "i & iii", "Option C": "ii & iii", "Option D": "i, ii & iii", "Correct Answer": "D", Marks: 1, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "English", Tags: "poly, english-version" }
+  ],
+  CQ: [
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Galvanic Cell", "Main Question": "Zn(s) | Zn2+(aq) || Cu2+(aq) | Cu(s) কোষটি লক্ষ্য কর।", "Sub Question A": "তড়িৎদ্বার বিভব কী?", "Sub Question B": "লবণ সেতুর ভূমিকা লেখ।", "Sub Question C": "কোষটির EMF নির্ণয় কর।", "Sub Question D": "বিক্রিয়াটি স্বতঃস্ফূর্ত হবে কি না বিশ্লেষণ কর।", Marks: 10, Difficulty: "Medium", Board: "Chattogram", Year: 2023, Source: "Board Questions", Language: "Bangla", Tags: "galvanic" },
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Galvanic Cell", "Main Question": "Observe the cell: Zn(s) | Zn2+(aq) || Cu2+(aq) | Cu(s).", "Sub Question A": "What is electrode potential?", "Sub Question B": "Write the role of salt bridge.", "Sub Question C": "Calculate the EMF of the cell.", "Sub Question D": "Analyze whether the reaction is spontaneous.", Marks: 10, Difficulty: "Medium", Board: "Chattogram", Year: 2023, Source: "Board Questions", Language: "English", Tags: "galvanic, english-version" }
+  ],
+  "Short Question": [
+    { Class: "Class 10", Subject: "Physics", Chapter: "Motion", Topic: "Acceleration", Question: "ত্বরণ কাকে বলে? এর একক ও মাত্রা লেখ।", Marks: 2, Difficulty: "Easy", Board: "Rajshahi", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "motion" },
+    { Class: "Class 10", Subject: "Physics", Chapter: "Motion", Topic: "Acceleration", Question: "Define acceleration. Write its unit and dimension.", Marks: 2, Difficulty: "Easy", Board: "Rajshahi", Year: 2024, Source: "Board Questions", Language: "English", Tags: "motion, english-version" }
+  ],
+  "Broad Question": [
+    { Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "বেনজিনের নাইট্রেশন বিক্রিয়ার কৌশল বর্ণনা কর।", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "Bangla", Tags: "organic" },
+    { Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "Describe the mechanism of nitration reaction of benzene.", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "English", Tags: "organic, english-version" }
+  ],
+  "Image-based Question": [
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram" },
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "Write the reaction of the electrolytic cell shown above.", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "Fig: Electrolytic cell", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "English", Tags: "diagram, english-version" }
+  ]
 };
 
 document.querySelectorAll("[data-dl-tpl]").forEach(btn => {
@@ -2117,7 +2135,6 @@ async function translateTextFree(text, targetLang = "en") {
   const clean = String(text || "").trim();
   if (!clean) return clean;
 
-  // Protect LaTeX blocks ($...$ and $$...$$) from translation mangling
   const mathTokens = [];
   const protectedStr = clean.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, match => {
     const idx = mathTokens.length;
@@ -2155,35 +2172,6 @@ window.translateSinglePaperQ = async idx => {
     renderPaper();
     setBgDock(false);
     msg(targetLang === "en" ? "প্রশ্নটি ইংরেজিতে অনূদিত হয়েছে।" : "প্রশ্নটি বাংলায় অনূদিত হয়েছে।");
-  } catch (err) {
-    setBgDock(false);
-    msg(err.message);
-  }
-};
-
-$("translateAllBtn").onclick = async () => {
-  if (!S.paperQuestions.length) return msg("আগে প্রশ্নপত্র তৈরি করুন।");
-  const sampleText = S.paperQuestions.map(q => q.text).join(" ");
-  const hasBengali = /[\u0980-\u09FF]/.test(sampleText);
-  const targetLang = hasBengali ? "en" : "bn";
-  setBgDock(true, "🌐 সম্পূর্ণ প্রশ্নপত্র অনুবাদ হচ্ছে...", 5, `০ / ${S.paperQuestions.length} প্রশ্ন`);
-  try {
-    for (let i = 0; i < S.paperQuestions.length; i++) {
-      const pct = Math.round(((i + 1) / S.paperQuestions.length) * 100);
-      setBgDock(true, `🌐 অনুবাদ চলছে (${pct}%)`, pct, `${i + 1} / ${S.paperQuestions.length} প্রশ্ন`);
-      const q = S.paperQuestions[i];
-      q.text = await translateTextFree(q.text, targetLang);
-      if (Array.isArray(q.options)) {
-        for (const opt of q.options) opt.text = await translateTextFree(opt.text, targetLang);
-      }
-      if (Array.isArray(q.subQuestions)) {
-        for (const sq of q.subQuestions) sq.text = await translateTextFree(sq.text, targetLang);
-      }
-    }
-    $("optSerialStyle").value = targetLang === "en" ? "en_lower" : "bn";
-    renderPaper();
-    setBgDock(false);
-    msg(targetLang === "en" ? "সম্পূর্ণ প্রশ্নপত্র ইংরেজিতে অনূদিত হয়েছে!" : "সম্পূর্ণ প্রশ্নপত্র বাংলায় অনূদিত হয়েছে!");
   } catch (err) {
     setBgDock(false);
     msg(err.message);
@@ -2420,7 +2408,6 @@ $("scanDuplicatesBtn").onclick = () => {
   seen.forEach(group => {
     if (group.length > 1) {
       dupGroups.push(group);
-      // Keep the first one (group[0]), mark rest for deletion
       for (let i = 1; i < group.length; i++) {
         idsToDelete.push(String(group[i].id));
       }
@@ -2665,3 +2652,107 @@ loadLocalExtras();
 syncModeInputs();
 renderAll();
 if (S.api) refresh(); else conn(false, "সংযুক্ত নয়");
+
+/* === ENHANCEMENTS: ENGLISH FILTER, POPOVER CONFIG, FIT-TO-SCREEN & FULL PAPER TRANSLATION === */
+if ($("quickEnFilterBtn")) {
+  $("quickEnFilterBtn").onclick = () => {
+    const sel = $("fLanguage");
+    const nextEn = sel.value !== "English";
+    sel.value = nextEn ? "English" : "";
+    $("quickEnFilterBtn").classList.toggle("active", nextEn);
+    renderBank();
+  };
+}
+
+document.querySelectorAll(".config-pop-btn").forEach(btn => {
+  btn.onclick = () => {
+    const targetId = btn.dataset.pop;
+    const targetEl = $(targetId);
+    const willOpen = targetEl.classList.contains("hidden");
+    document.querySelectorAll(".config-popover").forEach(p => p.classList.add("hidden"));
+    document.querySelectorAll(".config-pop-btn").forEach(b => b.classList.remove("active"));
+    if (willOpen) {
+      targetEl.classList.remove("hidden");
+      btn.classList.add("active");
+    }
+  };
+});
+
+document.querySelectorAll(".close-pop-btn").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll(".config-popover").forEach(p => p.classList.add("hidden"));
+    document.querySelectorAll(".config-pop-btn").forEach(b => b.classList.remove("active"));
+  };
+});
+
+if ($("fitScreenToggleBtn")) {
+  $("fitScreenToggleBtn").onclick = () => {
+    const vp = $("previewFitViewport");
+    const isFit = vp.classList.toggle("fit-screen-mode");
+    $("fitScreenToggleBtn").classList.toggle("active", isFit);
+  };
+}
+
+function convertDigits(str, toEn = true) {
+  const bn = ["০","১","২","৩","৪","৫","৬","৭","৮","৯"];
+  const en = ["0","1","2","3","4","5","6","7","8","9"];
+  let s = String(str || "");
+  for (let i = 0; i < 10; i++) {
+    s = toEn ? s.split(bn[i]).join(en[i]) : s.split(en[i]).join(bn[i]);
+  }
+  return s;
+}
+
+$("translateAllBtn").onclick = async () => {
+  if (!S.paperQuestions.length) return msg("আগে প্রশ্নপত্র তৈরি করুন।");
+  const sampleText = [$("pInstitution").value, ...S.paperQuestions.map(q => q.text)].join(" ");
+  const hasBengali = /[\u0980-\u09FF]/.test(sampleText);
+  const targetLang = hasBengali ? "en" : "bn";
+  const totalSteps = S.paperQuestions.length + 4;
+  let step = 0;
+
+  const updateProgress = label => {
+    step++;
+    const pct = Math.min(100, Math.round((step / totalSteps) * 100));
+    setBgDock(true, `🌐 অনুবাদ চলছে (${pct}%)`, pct, label);
+  };
+
+  setBgDock(true, "🌐 কলেজের নাম ও সম্পূর্ণ প্রশ্নপত্র অনুবাদ হচ্ছে...", 5, "শুরু হচ্ছে...");
+  try {
+    for (const fid of ["pInstitution", "pExam", "pTime", "pInstructions"]) {
+      updateProgress("হেডার ও পরীক্ষার তথ্য অনুবাদ হচ্ছে...");
+      const el = $(fid);
+      if (el && el.value.trim()) {
+        el.value = await translateTextFree(el.value.trim(), targetLang);
+      }
+    }
+    $("pExamYear").value = convertDigits($("pExamYear").value, targetLang === "en");
+    $("pMarks").value = convertDigits($("pMarks").value, targetLang === "en");
+
+    for (let i = 0; i < S.paperQuestions.length; i++) {
+      updateProgress(`${i + 1} / ${S.paperQuestions.length} প্রশ্ন অনুবাদ হচ্ছে...`);
+      const q = S.paperQuestions[i];
+      q.text = await translateTextFree(q.text, targetLang);
+      if (Array.isArray(q.options)) {
+        for (const opt of q.options) opt.text = await translateTextFree(opt.text, targetLang);
+      }
+      if (Array.isArray(q.subQuestions)) {
+        for (const sq of q.subQuestions) sq.text = await translateTextFree(sq.text, targetLang);
+      }
+    }
+
+    $("optSerialStyle").value = targetLang === "en" ? "en_lower" : "bn";
+    renderPaper();
+
+    const metaEl = $("editableMeta");
+    if (metaEl && targetLang === "en") {
+      metaEl.innerHTML = await translateTextFree(metaEl.innerText, "en");
+    }
+
+    setBgDock(false);
+    msg(targetLang === "en" ? "কলেজের নামসহ সম্পূর্ণ প্রশ্নপত্র ইংরেজিতে অনূদিত হয়েছে।" : "কলেজের নামসহ সম্পূর্ণ প্রশ্নপত্র বাংলায় অনূদিত হয়েছে।");
+  } catch (err) {
+    setBgDock(false);
+    msg(err.message);
+  }
+};
