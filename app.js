@@ -9,6 +9,7 @@ const S = {
   api: (localStorage.getItem("qbp_api") || DEFAULT_API_URL).trim(),
   lang: localStorage.getItem("qbp_lang") || "bn",
   generalFont: localStorage.getItem("qbp_general_font") || "'Kalpurush', 'Hind Siliguri', 'Inter', system-ui, sans-serif",
+  generalFontSize: localStorage.getItem("qbp_general_font_size") || "16px",
   isAdmin: sessionStorage.getItem("qbp_is_admin") === "1",
   classes: [], subjects: [], chapters: [], topics: [],
   questions: [], pendingQuestions: [], leaderboard: [], adminLoginLogs: [],
@@ -16,6 +17,8 @@ const S = {
   tab: "classes",
   viewMode: "table",
   selectedIds: new Set(),
+  manualSelectedIds: new Set(),
+  duplicateIdsToRemove: [],
   drill: { classId: null, subjectId: null, chapterId: null, type: null },
   pendingBulk: { rows: [], type: "MCQ", isPolyBulk: false, fileName: "" },
   paperMode: "CQ_MCQ",
@@ -68,12 +71,17 @@ function msg(t) {
   toastTimer = setTimeout(() => x.classList.remove("show"), 3600);
 }
 
-function applyGeneralFont(fontVal) {
+function applyGeneralFont(fontVal, sizeVal) {
   S.generalFont = fontVal || "'Kalpurush', 'Hind Siliguri', 'Inter', system-ui, sans-serif";
+  S.generalFontSize = sizeVal || "16px";
   localStorage.setItem("qbp_general_font", S.generalFont);
+  localStorage.setItem("qbp_general_font_size", S.generalFontSize);
   document.documentElement.style.setProperty("--app-font", S.generalFont);
+  document.documentElement.style.setProperty("--base-size", S.generalFontSize);
   document.body.style.fontFamily = S.generalFont;
+  document.body.style.fontSize = S.generalFontSize;
   if ($("generalFontSelect")) $("generalFontSelect").value = S.generalFont;
+  if ($("generalFontSizeSelect")) $("generalFontSizeSelect").value = S.generalFontSize;
 }
 
 function saveLocalExtras() {
@@ -95,7 +103,6 @@ function loadLocalExtras() {
   } catch (_) {}
 }
 
-/* Non-blocking Background Dock Controller */
 function setBgDock(visible, title = "", pct = 0, subText = "") {
   const dock = $("bgTaskDock");
   if (!dock) return;
@@ -326,7 +333,10 @@ function nav(v) {
   $("sidebar").classList.remove("open");
   if (v === "paper") {
     renderPaperSelectors();
+    renderManualFilters();
+    renderManualCards();
     syncModeInputs();
+    updatePaperTopBadges();
   }
 }
 
@@ -344,16 +354,19 @@ function renderAll() {
   renderRecent();
   renderFilters();
   renderBank();
+  renderManualFilters();
+  renderManualCards();
   renderMockSelectors();
   renderLeaderboard();
   renderPendingQueue();
   renderSetup();
   renderAdminLogs();
   renderUploadLogs();
+  updatePaperTopBadges();
   applyAdminState();
 }
 
-/* AUTO-SCROLLING RECENT QUESTIONS (TOP TO BOTTOM) */
+/* AUTO-SCROLLING RECENT QUESTIONS */
 function renderAutoScrollRecentQuestions() {
   const track = $("autoScrollTrack");
   if (!track) return;
@@ -389,7 +402,7 @@ function renderDashboardLeaderboard() {
   `).join("");
 }
 
-/* 1. DASHBOARD KPI & CLEAR CLASS DRILLDOWN */
+/* 1. DASHBOARD KPI & DRILLDOWN */
 function renderStats() {
   $("sQuestions").textContent = S.questions.length;
   $("sClasses").textContent = S.classes.length;
@@ -1224,7 +1237,7 @@ $("questionForm").onsubmit = async e => {
   }
 };
 
-/* 4. SMART CASCADING FILTERS, QUESTION BANK (WITH MCQ OPTIONS IN TABLE & CARD VIEW) & PUBLIC PERMISSIONS */
+/* 4. SMART CASCADING FILTERS, QUESTION BANK & PUBLIC PERMISSIONS */
 function renderFilters() {
   const curCls = $("fClass").value;
   $("fClass").innerHTML = `<option value="">সব শ্রেণি (Class)</option>` + S.classes.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
@@ -1395,7 +1408,7 @@ window.openViewQ = id => {
     <p><b>ধরন:</b> ${esc(q.type)} | <b>নম্বর:</b> ${q.marks || 1} | <b>মান:</b> ${esc(q.difficulty)}</p>
     <p><b>শ্রেণি:</b> ${esc(clsName(q.classId))} | <b>বিষয়:</b> ${esc(subjName(q.subjectId))} | <b>অধ্যায়:</b> ${esc(chapName(q.chapterId))}</p>
     <hr>
-    <div style="font-size:15px;line-height:1.7">${esc(q.text).replace(/\n/g, "<br>")}</div>
+    <div style="font-size:15.5px;line-height:1.7">${esc(q.text).replace(/\n/g, "<br>")}</div>
     ${q.imageUrl ? `<img src="${esc(q.imageUrl)}" style="max-width:100%;margin:10px 0;border-radius:8px">` : ""}
     ${q.options?.length ? `<ul style="margin-top:10px">${q.options.map((o, i) => `<li><b>${getOptLabel(i, "bn")}</b> ${esc(o.text)}</li>`).join("")}</ul>` : ""}
     ${q.subQuestions?.length ? `<ul style="margin-top:10px">${q.subQuestions.map(s => `<li><b>(${esc(s.label)})</b> ${esc(s.text)}</li>`).join("")}</ul>` : ""}
@@ -1435,8 +1448,10 @@ window.delQ = async id => {
 window.addSingleToPaper = id => {
   const q = S.questions.find(x => String(x.id) === String(id));
   if (!q) return;
+  S.manualSelectedIds.add(String(id));
   if (!S.paperQuestions.some(x => String(x.id) === String(id))) {
     S.paperQuestions.push({ ...q, section: q.type });
+    updatePaperTopBadges();
     msg("প্রশ্নটি প্রশ্নপত্রে যুক্ত হয়েছে।");
   } else {
     msg("এই প্রশ্নটি ইতোমধ্যে প্রশ্নপত্রে আছে।");
@@ -1484,7 +1499,161 @@ $("exportBtn").onclick = () => {
   XLSX.writeFile(wb, "QuestionBankPro_Filtered_Export.xlsx");
 };
 
-/* 5. SMART PAPER GENERATOR */
+/* 5. SMART PAPER GENERATOR (SUB-TABS + MANUAL PICK WITH RIGHT FILTER + PREVIEW) */
+function updatePaperTopBadges() {
+  if ($("manualPickedBadge")) $("manualPickedBadge").textContent = S.manualSelectedIds.size;
+  if ($("manualBtnCount")) $("manualBtnCount").textContent = S.manualSelectedIds.size;
+  if ($("previewCountBadge")) $("previewCountBadge").textContent = S.paperQuestions.length;
+}
+
+function switchPaperSubTab(tabName) {
+  document.querySelectorAll("[data-ptab]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.ptab === tabName);
+  });
+  if (tabName === "manual") {
+    $("paperTab-auto").classList.add("hidden");
+    $("paperTab-manual").classList.remove("hidden");
+    renderManualFilters();
+    renderManualCards();
+  } else {
+    $("paperTab-manual").classList.add("hidden");
+    $("paperTab-auto").classList.remove("hidden");
+    if (tabName === "preview" && S.paperQuestions.length) {
+      renderPaper();
+      $("paperPreview").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+}
+
+document.querySelectorAll("[data-ptab]").forEach(btn => {
+  btn.onclick = () => switchPaperSubTab(btn.dataset.ptab);
+});
+
+/* Manual Question Picker with Right-Side Filters */
+function renderManualFilters() {
+  const mCls = $("mClass");
+  if (!mCls) return;
+  const curCls = mCls.value;
+  mCls.innerHTML = `<option value="">সব শ্রেণি</option>` + S.classes.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  mCls.value = curCls;
+
+  const subs = S.subjects.filter(s => !curCls || !s.classId || String(s.classId) === String(curCls));
+  const curSub = $("mSubject").value;
+  $("mSubject").innerHTML = `<option value="">সব বিষয়</option>` + subs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  $("mSubject").value = subs.some(s => String(s.id) === String(curSub)) ? curSub : "";
+
+  const activeSub = $("mSubject").value;
+  const chaps = S.chapters.filter(c =>
+    (!activeSub || String(c.subjectId) === String(activeSub)) &&
+    (!curCls || !c.classId || String(c.classId) === String(curCls))
+  );
+  const curChap = $("mChapter").value;
+  $("mChapter").innerHTML = `<option value="">সব অধ্যায়</option>` + chaps.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  $("mChapter").value = chaps.some(c => String(c.id) === String(curChap)) ? curChap : "";
+
+  const curBrd = $("mBoard").value;
+  $("mBoard").innerHTML = `<option value="">সব বোর্ড</option>` + S.boards.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
+  $("mBoard").value = curBrd;
+}
+
+function getManualFilteredQuestions() {
+  const term = ($("mSearch")?.value || "").toLowerCase().trim();
+  const cls = $("mClass")?.value || "";
+  const sub = $("mSubject")?.value || "";
+  const chap = $("mChapter")?.value || "";
+  const type = $("mType")?.value || "";
+  const brd = $("mBoard")?.value || "";
+  const yr = ($("mYear")?.value || "").trim();
+  const diff = $("mDifficulty")?.value || "";
+
+  return S.questions.filter(q => {
+    const optStr = Array.isArray(q.options) ? q.options.map(o => o.text).join(" ") : "";
+    return (
+      (!term || [q.text, optStr, q.board, q.year, clsName(q.classId), subjName(q.subjectId), chapName(q.chapterId)].join(" ").toLowerCase().includes(term)) &&
+      (!cls || String(q.classId) === String(cls)) &&
+      (!sub || String(q.subjectId) === String(sub)) &&
+      (!chap || String(q.chapterId) === String(chap)) &&
+      (!type || q.type === type) &&
+      (!brd || String(q.board).toLowerCase() === brd.toLowerCase()) &&
+      (!yr || String(q.year) === yr) &&
+      (!diff || q.difficulty === diff)
+    );
+  });
+}
+
+function renderManualCards() {
+  const grid = $("manualCardsGrid");
+  if (!grid) return;
+  const list = getManualFilteredQuestions();
+  $("manualCountText").textContent = `${list.length} টি প্রশ্ন পাওয়া গেছে • নির্বাচিত: ${S.manualSelectedIds.size}টি`;
+  $("manualEmpty").classList.toggle("hidden", list.length > 0);
+  updatePaperTopBadges();
+
+  grid.innerHTML = list.map((q, i) => {
+    const picked = S.manualSelectedIds.has(String(q.id));
+    return `<div class="q-card ${picked ? "picked-card" : ""}" onclick="toggleManualPick('${q.id}')">
+      <div class="qc-top">
+        <label onclick="event.stopPropagation()">
+          <input type="checkbox" ${picked ? "checked" : ""} onchange="toggleManualPick('${q.id}')">
+          <span class="badge">${esc(q.type || "MCQ")}</span>
+        </label>
+        <span class="muted">#${formatSerialNum(i + 1, "bn")}</span>
+      </div>
+      <div class="qc-body">
+        <b>${esc(q.text).replace(/\n/g, "<br>")}</b>
+        ${renderOptionsBlockHtml(q)}
+      </div>
+      <div class="qc-meta">${[clsName(q.classId), subjName(q.subjectId), chapName(q.chapterId), q.board, q.year].filter(x => x && x !== "—").map(esc).join(" • ")}</div>
+    </div>`;
+  }).join("");
+  renderMath(grid);
+}
+
+window.toggleManualPick = id => {
+  const key = String(id);
+  if (S.manualSelectedIds.has(key)) S.manualSelectedIds.delete(key);
+  else S.manualSelectedIds.add(key);
+  renderManualCards();
+};
+
+$("selectAllManualVisible").onchange = e => {
+  const list = getManualFilteredQuestions();
+  if (e.target.checked) list.forEach(q => S.manualSelectedIds.add(String(q.id)));
+  else list.forEach(q => S.manualSelectedIds.delete(String(q.id)));
+  renderManualCards();
+};
+
+$("clearManualSelectionBtn").onclick = () => {
+  S.manualSelectedIds.clear();
+  renderManualCards();
+  msg("ম্যানুয়াল সিলেকশন ক্লিয়ার করা হয়েছে।");
+};
+
+$("applyManualToPaperBtn").onclick = () => {
+  if (!S.manualSelectedIds.size) return msg("আগে অন্তত ১টি প্রশ্ন বেছে নিন।");
+  const pickedList = S.questions
+    .filter(q => S.manualSelectedIds.has(String(q.id)))
+    .map(q => ({ ...q, section: q.type || "MCQ" }));
+  S.manualBreaks.clear();
+  S.paperQuestions = pickedList;
+  switchPaperSubTab("auto");
+  renderPaper();
+  msg(`${pickedList.length}টি বাছাইকৃত প্রশ্ন নিয়ে প্রশ্নপত্র তৈরি হয়েছে!`);
+};
+
+if ($("mClass")) {
+  $("mClass").addEventListener("change", () => { renderManualFilters(); renderManualCards(); });
+  $("mSubject").addEventListener("change", () => { renderManualFilters(); renderManualCards(); });
+  ["mSearch", "mChapter", "mType", "mBoard", "mYear", "mDifficulty"].forEach(id => {
+    $(id).addEventListener(id === "mSearch" || id === "mYear" ? "input" : "change", renderManualCards);
+  });
+  $("resetManualFiltersBtn").onclick = () => {
+    ["mSearch", "mClass", "mSubject", "mChapter", "mType", "mBoard", "mYear", "mDifficulty"].forEach(id => ($(id).value = ""));
+    renderManualFilters();
+    renderManualCards();
+  };
+}
+
 document.querySelectorAll("[data-toggle-wiz]").forEach(h => {
   h.onclick = () => h.parentElement.classList.toggle("collapsed");
 });
@@ -1497,9 +1666,9 @@ function syncModeInputs() {
   $("mixedSplitMode").parentElement.classList.toggle("hidden", m !== "CQ_MCQ");
 
   const hints = {
-    MCQ: "শুধু MCQ মোড: জ্ঞানমূলক/অনুধাবনমূলক/প্রয়োগমূলক % এবং বহুপদী হার অনুযায়ী MCQ নির্বাচন হবে।",
+    MCQ: "শুধু MCQ মোড: জ্ঞান/অনুধাবন/প্রয়োগ % ও বহুপদী হার অনুযায়ী MCQ নির্বাচন হবে।",
     CQ: "শুধু CQ মোড: নির্বাচিত শ্রেণি/বিষয়/অধ্যায় থেকে কেবল সৃজনশীল (CQ) প্রশ্ন দিয়ে প্রশ্নপত্র তৈরি হবে।",
-    CQ_MCQ: "মিক্সড (CQ + MCQ) মোড: পেজের অর্ধেকে MCQ এবং অর্ধেকে CQ সাজানো হবে; প্রশ্ন বেশি হলে স্বয়ংক্রিয়ভাবে পরের পেজে যাবে।"
+    CQ_MCQ: "মিক্সড (CQ + MCQ) মোড: পেজের অর্ধেকে MCQ এবং অর্ধেকে CQ সাজানো হবে।"
   };
   $("paperModeHint").textContent = hints[m] || hints.CQ_MCQ;
 }
@@ -1577,9 +1746,7 @@ function pickMcqWithPriority(pool, neededCount, rules, rSum, cogShares, polyNeed
         .slice(0, targetPoly - picked.length)
         .forEach(q => { usedIds.add(String(q.id)); picked.push({ ...q, section: "MCQ" }); });
     }
-    if (picked.length < targetPoly) {
-      warnings.push(`⚠️ বহুপদী MCQ: প্রয়োজন ${targetPoly}টি, পাওয়া গেছে ${picked.length}টি।`);
-    }
+    if (picked.length < targetPoly) warnings.push(`⚠️ বহুপদী MCQ: প্রয়োজন ${targetPoly}টি, পাওয়া গেছে ${picked.length}টি।`);
   }
 
   const cogTargets = [
@@ -1628,10 +1795,7 @@ function pickMcqWithPriority(pool, neededCount, rules, rSum, cogShares, polyNeed
     fallback.forEach(q => { usedIds.add(String(q.id)); picked.push({ ...q, section: "MCQ" }); });
   }
 
-  if (picked.length < neededCount) {
-    warnings.push(`⚠️ MCQ: প্রয়োজন ${neededCount}টি, ডাটাবেসে পাওয়া গেছে ${picked.length}টি।`);
-  }
-
+  if (picked.length < neededCount) warnings.push(`⚠️ MCQ: প্রয়োজন ${neededCount}টি, ডাটাবেসে পাওয়া গেছে ${picked.length}টি।`);
   return picked.slice(0, neededCount);
 }
 
@@ -1655,10 +1819,7 @@ function pickCqWithPriority(pool, neededCount, rules, rSum, cogShares, usedIds, 
       .forEach(q => { usedIds.add(String(q.id)); picked.push({ ...q, section: "CQ" }); });
   }
 
-  if (picked.length < neededCount) {
-    warnings.push(`⚠️ CQ: প্রয়োজন ${neededCount}টি, ডাটাবেসে পাওয়া গেছে ${picked.length}টি।`);
-  }
-
+  if (picked.length < neededCount) warnings.push(`⚠️ CQ: প্রয়োজন ${neededCount}টি, ডাটাবেসে পাওয়া গেছে ${picked.length}টি।`);
   return picked.slice(0, neededCount);
 }
 
@@ -1668,9 +1829,7 @@ $("generate").onclick = () => {
   const mcqTarget = S.paperMode === "CQ" ? 0 : (Number($("pMcqTarget").value) || 0);
   const cqTarget = S.paperMode === "MCQ" ? 0 : (Number($("pCqTarget").value) || 0);
 
-  if (mcqTarget <= 0 && cqTarget <= 0) {
-    return msg("অনুগ্রহ করে অন্তত ১টি MCQ বা CQ সংখ্যা দিন।");
-  }
+  if (mcqTarget <= 0 && cqTarget <= 0) return msg("অনুগ্রহ করে অন্তত ১টি MCQ বা CQ সংখ্যা দিন।");
 
   const kPct = Number($("knowledgePct").value) || 0;
   const cPct = Number($("comprehensionPct").value) || 0;
@@ -1705,8 +1864,9 @@ $("generate").onclick = () => {
   S.manualBreaks.clear();
   S.paperQuestions = [...pickedMcq, ...pickedCq];
   if (!S.paperQuestions.length) return msg("নির্বাচিত ফিল্টারে কোনো প্রশ্ন পাওয়া যায়নি।");
+  switchPaperSubTab("auto");
   renderPaper();
-  msg(`মোট ${S.paperQuestions.length}টি প্রশ্ন (${pickedMcq.length} MCQ, ${pickedCq.length} CQ) নিয়ে প্রশ্নপত্র তৈরি হয়েছে।`);
+  msg(`মোট ${S.paperQuestions.length}টি প্রশ্ন নিয়ে প্রশ্নপত্র তৈরি হয়েছে।`);
 };
 
 function getColumnRuleCss() {
@@ -1725,7 +1885,7 @@ function buildQuestionBlockHtml(q, idx, serialStyle, optLayoutMode) {
     <div class="qblock" draggable="true" data-pidx="${idx}">
       <span class="qtools">
         <button type="button" onclick="toggleManualBreak(${idx})" title="এই প্রশ্নের আগে নতুন পেজ শুরু করুন">📄+</button>
-        <button type="button" onclick="translateSinglePaperQ(${idx})" title="অনুবাদ (BN ↔ EN)">🌐</button>
+        <button type="button" onclick="translateSinglePaperQ(${idx})" title="রসায়ন পরিভাষাসহ অনুবাদ">🌐</button>
         <button type="button" onclick="replacePaperQ(${idx})" title="একই চ্যাপ্টারের প্রশ্ন থেকে বদলান">🔄</button>
         <button type="button" onclick="removePaperQ(${idx})" title="Remove">✕</button>
       </span>
@@ -1738,6 +1898,7 @@ function buildQuestionBlockHtml(q, idx, serialStyle, optLayoutMode) {
 }
 
 function renderPaper() {
+  updatePaperTopBadges();
   const preview = $("paperPreview");
   const size = $("paperSize").value.toLowerCase();
   const orient = $("paperOrientation").value;
@@ -1839,15 +2000,9 @@ $("insertPageBreakBtn").onclick = () => {
   window.toggleManualBreak(mid);
 };
 
-window.syncEditedQText = (idx, el) => {
-  if (S.paperQuestions[idx]) S.paperQuestions[idx].text = el.innerText.trim();
-};
-window.syncEditedOptText = (qIdx, optIdx, el) => {
-  if (S.paperQuestions[qIdx]?.options?.[optIdx]) S.paperQuestions[qIdx].options[optIdx].text = el.innerText.trim();
-};
-window.syncEditedSubQText = (qIdx, subIdx, el) => {
-  if (S.paperQuestions[qIdx]?.subQuestions?.[subIdx]) S.paperQuestions[qIdx].subQuestions[subIdx].text = el.innerText.trim();
-};
+window.syncEditedQText = (idx, el) => { if (S.paperQuestions[idx]) S.paperQuestions[idx].text = el.innerText.trim(); };
+window.syncEditedOptText = (qIdx, optIdx, el) => { if (S.paperQuestions[qIdx]?.options?.[optIdx]) S.paperQuestions[qIdx].options[optIdx].text = el.innerText.trim(); };
+window.syncEditedSubQText = (qIdx, subIdx, el) => { if (S.paperQuestions[qIdx]?.subQuestions?.[subIdx]) S.paperQuestions[qIdx].subQuestions[subIdx].text = el.innerText.trim(); };
 
 function enablePaperDragDrop() {
   let dragIdx = null;
@@ -1925,16 +2080,61 @@ window.confirmReplaceCandidate = candId => {
 
 $("closeReplaceModal").onclick = () => $("replaceModal").classList.add("hidden");
 
-/* FREE TRANSLATION ENGINE (BANGLA <-> ENGLISH) */
+/* CHEMISTRY-AWARE FREE TRANSLATION (PROTECTING LATEX MATH & GLOSSARY) */
+const CHEM_GLOSSARY_BN_TO_EN = [
+  ["তড়িৎ বিশ্লেষ্য", "Electrolyte"],
+  ["তড়িৎ বিশ্লেষণ", "Electrolysis"],
+  ["তড়িৎদ্বার বিভব", "Electrode potential"],
+  ["লবণ সেতু", "Salt bridge"],
+  ["জারণ অর্ধবিক্রিয়া", "Oxidation half-reaction"],
+  ["বিজারণ অর্ধবিক্রিয়া", "Reduction half-reaction"],
+  ["কোষ বিভব", "Cell potential"],
+  ["ফ্যারাডে", "Faraday"],
+  ["মোলারিটি", "Molarity"],
+  ["মোলালিটি", "Molality"],
+  ["নরমানালিটি", "Normality"],
+  ["অরবিটাল", "Orbital"],
+  ["শক্তিস্তর", "Energy level"],
+  ["বর্ণালি", "Spectrum"],
+  ["সমযোজী", "Covalent"],
+  ["আয়নিক", "Ionic"],
+  ["ক্ষারক", "Base"],
+  ["অম্ল", "Acid"],
+  ["বিক্রিয়া", "Reaction"]
+];
+
+function applyGlossaryBeforeTranslate(text, targetLang) {
+  let out = String(text || "");
+  if (targetLang === "en") {
+    CHEM_GLOSSARY_BN_TO_EN.forEach(([bn, en]) => {
+      out = out.split(bn).join(en);
+    });
+  }
+  return out;
+}
+
 async function translateTextFree(text, targetLang = "en") {
   const clean = String(text || "").trim();
   if (!clean) return clean;
+
+  // Protect LaTeX blocks ($...$ and $$...$$) from translation mangling
+  const mathTokens = [];
+  const protectedStr = clean.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, match => {
+    const idx = mathTokens.length;
+    mathTokens.push(match);
+    return `[[MATH_${idx}]]`;
+  });
+
+  const prepared = applyGlossaryBeforeTranslate(protectedStr, targetLang);
   const sl = targetLang === "en" ? "bn" : "en";
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${targetLang}&dt=t&q=${encodeURIComponent(clean)}`;
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${targetLang}&dt=t&q=${encodeURIComponent(prepared)}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error("অনুবাদ সার্ভারে সংযোগ ব্যর্থ হয়েছে।");
   const data = await res.json();
-  return (data[0] || []).map(item => item[0]).join("");
+  let translated = (data[0] || []).map(item => item[0]).join("");
+
+  translated = translated.replace(/\[\[\s*MATH_(\d+)\s*\]\]/gi, (_, idx) => mathTokens[Number(idx)] || "");
+  return translated;
 }
 
 window.translateSinglePaperQ = async idx => {
@@ -1942,7 +2142,7 @@ window.translateSinglePaperQ = async idx => {
   if (!q) return;
   const hasBengali = /[\u0980-\u09FF]/.test(q.text);
   const targetLang = hasBengali ? "en" : "bn";
-  setBgDock(true, "🌐 প্রশ্ন অনুবাদ হচ্ছে...", 50, "অপেক্ষা করুন...");
+  setBgDock(true, "🌐 কেমিস্ট্রি ও ম্যাথ সংরক্ষিত অনুবাদ...", 50, "অপেক্ষা করুন...");
   try {
     q.text = await translateTextFree(q.text, targetLang);
     if (Array.isArray(q.options)) {
@@ -2005,6 +2205,7 @@ window.togglePaperSection = h => {
 $("clearPaperBtn").onclick = () => {
   S.paperQuestions = [];
   S.manualBreaks.clear();
+  updatePaperTopBadges();
   $("paperStatsStrip").classList.add("hidden");
   $("paperPreview").innerHTML = `<div class="placeholder"><div>📄</div><b>প্রশ্নপত্র রিসেট করা হয়েছে</b></div>`;
 };
@@ -2170,7 +2371,93 @@ window.rejectPendingItem = idx => {
   msg("পেন্ডিং প্রশ্ন বাতিল করা হয়েছে।");
 };
 
-/* 7. ACADEMIC SETUP & SETTINGS/FONT/PASSWORD/BACKUP */
+/* 7. ADMIN DUPLICATE AUTO-SEARCH & CLEANER (KEEP 1, REMOVE REST) */
+function normalizeDupKey(q) {
+  const cleanText = String(q.text || "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .trim();
+  return `${q.type || "MCQ"}::${cleanText}`;
+}
+
+$("scanDuplicatesBtn").onclick = () => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন ডুপ্লিকেট স্ক্যান করতে পারেন।");
+  const seen = new Map();
+  const dupGroups = [];
+  const idsToDelete = [];
+
+  S.questions.forEach(q => {
+    const key = normalizeDupKey(q);
+    if (!key || key.endsWith("::")) return;
+    if (!seen.has(key)) {
+      seen.set(key, [q]);
+    } else {
+      seen.get(key).push(q);
+    }
+  });
+
+  seen.forEach(group => {
+    if (group.length > 1) {
+      dupGroups.push(group);
+      // Keep the first one (group[0]), mark rest for deletion
+      for (let i = 1; i < group.length; i++) {
+        idsToDelete.push(String(group[i].id));
+      }
+    }
+  });
+
+  S.duplicateIdsToRemove = idsToDelete;
+  const listBox = $("duplicateGroupsList");
+
+  if (!dupGroups.length) {
+    $("duplicateScanSummary").innerHTML = `<span style="color:#15803d;font-weight:700">✅ কোনো ডুপ্লিকেট প্রশ্ন পাওয়া যায়নি!</span>`;
+    $("removeAllDuplicatesBtn").classList.add("hidden");
+    listBox.innerHTML = "";
+    return;
+  }
+
+  $("duplicateScanSummary").innerHTML = `<b>${dupGroups.length}</b>টি ডুপ্লিকেট গ্রুপ পাওয়া গেছে। <b>১টি করে রেখে মোট ${idsToDelete.length}টি অতিরিক্ত ডুপ্লিকেট প্রশ্ন</b> মুছে ফেলা যাবে।`;
+  $("removeAllDuplicatesBtn").classList.remove("hidden");
+  $("removeAllDuplicatesBtn").textContent = `🗑️ ১টি রেখে সব ডুপ্লিকেট বাদ দিন (${idsToDelete.length}টি)`;
+
+  listBox.innerHTML = dupGroups.slice(0, 25).map((grp, gIdx) => `
+    <div class="recent-item">
+      <div>
+        <b>গ্রুপ #${formatSerialNum(gIdx + 1, "bn")} (${formatSerialNum(grp.length, "bn")}টি কপি — ১টি রাখা হবে, ${formatSerialNum(grp.length - 1, "bn")}টি বাদ যাবে)</b>
+        <small>${esc(grp[0].text).slice(0, 140)}</small>
+      </div>
+      <span class="badge">${esc(grp[0].type || "MCQ")}</span>
+    </div>
+  `).join("");
+};
+
+$("removeAllDuplicatesBtn").onclick = async () => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন ডুপ্লিকেট মুছতে পারেন।");
+  const ids = [...S.duplicateIdsToRemove];
+  if (!ids.length) return;
+  if (!confirm(`প্রতিটি ডুপ্লিকেট প্রশ্নের ১টি রেখে বাকি ${ids.length}টি ডুপ্লিকেট প্রশ্ন ডাটাবেস থেকে মুছে ফেলবেন?`)) return;
+
+  try {
+    if (S.api) {
+      await api("bulkDeleteQuestions", { ids }, { showLoader: true });
+      await refresh();
+    } else {
+      const delSet = new Set(ids);
+      S.questions = S.questions.filter(q => !delSet.has(String(q.id)));
+      renderAll();
+    }
+    S.duplicateIdsToRemove = [];
+    $("removeAllDuplicatesBtn").classList.add("hidden");
+    $("duplicateScanSummary").innerHTML = `<span style="color:#15803d;font-weight:700">✅ ${ids.length}টি ডুপ্লিকেট প্রশ্ন মুছে ফেলা হয়েছে এবং প্রতিটি প্রশ্নের ১টি কপি সংরক্ষিত আছে।</span>`;
+    $("duplicateGroupsList").innerHTML = "";
+    msg(`১টি করে রেখে ${ids.length}টি ডুপ্লিকেট প্রশ্ন বাদ দেওয়া হয়েছে!`);
+  } catch (err) {
+    msg(err.message);
+  }
+};
+
+/* 8. ACADEMIC SETUP & SETTINGS/FONT/PASSWORD/BACKUP */
 function renderSetup() {
   const tab = S.tab;
   const headers = {
@@ -2256,10 +2543,9 @@ window.delAcademic = async (tab, id) => {
   }
 };
 
-/* General Font & Admin Password Change */
 $("applyGeneralFontBtn").onclick = () => {
-  applyGeneralFont($("generalFontSelect").value);
-  msg("ওয়েবসাইটের জেনারেল ফন্ট পরিবর্তন করা হয়েছে!");
+  applyGeneralFont($("generalFontSelect").value, $("generalFontSizeSelect").value);
+  msg("ওয়েবসাইটের জেনারেল ফন্ট ও সাইজ পরিবর্তন করা হয়েছে!");
 };
 
 $("changePassBtn").onclick = () => {
@@ -2354,7 +2640,7 @@ $("lang").onclick = () => {
 
 $("year").textContent = new Date().getFullYear();
 $("apiUrl").value = S.api;
-applyGeneralFont(S.generalFont);
+applyGeneralFont(S.generalFont, S.generalFontSize);
 loadLocalExtras();
 syncModeInputs();
 renderAll();
