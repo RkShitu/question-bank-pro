@@ -1,10 +1,14 @@
 const $ = id => document.getElementById(id);
 const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec";
-const ADMIN_PASSCODE = localStorage.getItem("qbp_admin_pass") || "admin123";
+
+function getAdminPass() {
+  return localStorage.getItem("qbp_admin_pass") || "admin123";
+}
 
 const S = {
   api: (localStorage.getItem("qbp_api") || DEFAULT_API_URL).trim(),
   lang: localStorage.getItem("qbp_lang") || "bn",
+  generalFont: localStorage.getItem("qbp_general_font") || "'Kalpurush', 'Hind Siliguri', 'Inter', system-ui, sans-serif",
   isAdmin: sessionStorage.getItem("qbp_is_admin") === "1",
   classes: [], subjects: [], chapters: [], topics: [],
   questions: [], pendingQuestions: [], leaderboard: [], adminLoginLogs: [],
@@ -22,6 +26,7 @@ const S = {
   mock: { candidateName: "", chapterLabel: "", questions: [], answers: {}, secondsLeft: 0, timerId: null }
 };
 
+const PUBLIC_VIEWS = ["dashboard", "bank", "mocktest", "paper"];
 const TYPES = ["MCQ", "CQ", "Short Question", "Broad Question", "Image-based Question"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const clsName = id => S.classes.find(x => String(x.id) === String(id))?.name || "—";
@@ -61,6 +66,14 @@ function msg(t) {
   x.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => x.classList.remove("show"), 3600);
+}
+
+function applyGeneralFont(fontVal) {
+  S.generalFont = fontVal || "'Kalpurush', 'Hind Siliguri', 'Inter', system-ui, sans-serif";
+  localStorage.setItem("qbp_general_font", S.generalFont);
+  document.documentElement.style.setProperty("--app-font", S.generalFont);
+  document.body.style.fontFamily = S.generalFont;
+  if ($("generalFontSelect")) $("generalFontSelect").value = S.generalFont;
 }
 
 function saveLocalExtras() {
@@ -211,7 +224,17 @@ function applyAdminState() {
   $("adminBadge").classList.toggle("ok", logged);
   $("sidebarAdminBtn").textContent = logged ? "🔒 অ্যাডমিন লগআউট" : "🔐 অ্যাডমিন লগইন";
   $("topAdminToggleBtn").textContent = logged ? "🔒 লগআউট" : "🔐 অ্যাডমিন লগইন";
+  $("adminMenuSection").classList.toggle("hidden", !logged);
+  document.querySelectorAll(".admin-only-ui").forEach(el => el.classList.toggle("hidden", !logged));
   $("sidePendingCount").textContent = S.pendingQuestions.length;
+
+  const activeViewEl = document.querySelector(".view.active");
+  const activeViewName = activeViewEl ? activeViewEl.id.replace("view-", "") : "dashboard";
+  if (!logged && !PUBLIC_VIEWS.includes(activeViewName)) {
+    nav("dashboard");
+  }
+
+  renderBank();
   renderPendingQueue();
   renderAdminLogs();
 }
@@ -221,7 +244,7 @@ function openAdminLoginModal() {
     S.isAdmin = false;
     sessionStorage.removeItem("qbp_is_admin");
     applyAdminState();
-    msg("অ্যাডমিন লগআউট সম্পন্ন হয়েছে।");
+    msg("অ্যাডমিন লগআউট সম্পন্ন হয়েছে। পাবলিক ভিউ সক্রিয়।");
     return;
   }
   $("adminPassInput").value = "";
@@ -236,16 +259,16 @@ $("closeAdminLogin").onclick = $("cancelAdminLogin").onclick = () => $("adminLog
 $("adminLoginForm").onsubmit = async e => {
   e.preventDefault();
   const pw = $("adminPassInput").value.trim();
-  if (pw === ADMIN_PASSCODE) {
+  if (pw === getAdminPass()) {
     S.isAdmin = true;
     sessionStorage.setItem("qbp_is_admin", "1");
     $("adminLoginModal").classList.add("hidden");
     await recordAdminLoginToDB("Success");
     applyAdminState();
-    msg("অ্যাডমিন লগইন সফল! লগ ডাটাবেজে সংরক্ষিত হয়েছে।");
+    msg("অ্যাডমিন প্যানেল আনলক হয়েছে!");
   } else {
     await recordAdminLoginToDB("Failed");
-    msg("ভুল পাসওয়ার্ড! (ডিফল্ট: admin123)");
+    msg("ভুল পাসওয়ার্ড!");
   }
 };
 
@@ -276,24 +299,28 @@ async function refresh() {
     conn(false, "সংযোগ ব্যর্থ");
     $("connectMsg").textContent = e.message;
     renderAll();
-    msg(e.message);
+    if (S.isAdmin) msg(e.message);
     return false;
   }
 }
 
 function nav(v) {
+  if (!S.isAdmin && !PUBLIC_VIEWS.includes(v)) {
+    msg("এই অংশটি শুধুমাত্র অ্যাডমিন প্যানেলের জন্য সংরক্ষিত।");
+    return;
+  }
   document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
   $("view-" + v).classList.add("active");
   document.querySelectorAll(".nav").forEach(x => x.classList.toggle("active", x.dataset.view === v));
   const titles = {
     dashboard: "হোম / ড্যাশবোর্ড",
-    mocktest: "মডেল টেস্ট দিন",
-    entry: "প্রশ্ন যুক্ত ও বাল্ক আপলোড",
     bank: "প্রশ্ন ব্যাংক",
+    mocktest: "মডেল টেস্ট দিন",
     paper: "প্রশ্নপত্র তৈরি",
+    entry: "প্রশ্ন যুক্ত ও বাল্ক আপলোড",
     pending: "পেন্ডিং অনুমোদন",
     setup: "একাডেমিক সেটআপ",
-    settings: "সেটিংস, লগ ও ব্যাকআপ"
+    settings: "সেটিংস, ফন্ট ও পাসওয়ার্ড"
   };
   $("crumb").textContent = titles[v] || v;
   $("sidebar").classList.remove("open");
@@ -305,6 +332,7 @@ function nav(v) {
 
 document.querySelectorAll("[data-view]").forEach(x => (x.onclick = () => nav(x.dataset.view)));
 document.querySelectorAll("[data-goto]").forEach(x => (x.onclick = () => nav(x.dataset.goto)));
+$("goPaperFromBankBtn").onclick = () => nav("paper");
 $("menu").onclick = () => $("sidebar").classList.toggle("open");
 $("refreshBtn").onclick = () => refresh();
 
@@ -387,7 +415,7 @@ function renderDrilldown() {
   const box = $("drillContent");
   if (!classId) {
     if (!S.classes.length) {
-      box.innerHTML = `<div class="empty">কোনো শ্রেণি তৈরি করা নেই। Academic Setup থেকে শ্রেণি যুক্ত করুন।</div>`;
+      box.innerHTML = `<div class="empty">কোনো শ্রেণি তৈরি করা নেই।</div>`;
       return;
     }
     box.innerHTML = S.classes.map(c => {
@@ -441,7 +469,8 @@ function renderDrilldown() {
           <div><b>${idx + 1}. ${esc(q.text)}</b><small>নম্বর: ${q.marks || 1} • মান: ${esc(q.difficulty || "Medium")} • বোর্ড: ${esc(q.board || "—")}</small></div>
           <div class="rowgap">
             <button class="actionbtn" onclick="openViewQ('${q.id}')">দেখুন</button>
-            <button class="actionbtn" onclick="editQ('${q.id}')">এডিট</button>
+            <button class="actionbtn" onclick="addSingleToPaper('${q.id}')">+ প্রশ্নপত্র</button>
+            ${S.isAdmin ? `<button class="actionbtn" onclick="editQ('${q.id}')">এডিট</button>` : ""}
           </div>
         </div>`).join("")
       : `<div class="empty">এই ক্যাটাগরিতে কোনো প্রশ্ন নেই।</div>`;
@@ -474,7 +503,7 @@ function renderRecent() {
     : `<div class="empty">এখনো কোনো প্রশ্নপত্র সংরক্ষণ করা হয়নি।</div>`;
 }
 
-/* MODEL TEST WITH BOLD LARGE MIDDLE QUESTION + READABLE OPTION BOXES + ICONIC EXPLANATION */
+/* MODEL TEST */
 function renderMockSelectors() {
   const fill = (el, list, lbl) => {
     const v = el.value;
@@ -678,6 +707,7 @@ const TEMPLATES = {
 
 document.querySelectorAll("[data-dl-tpl]").forEach(btn => {
   btn.onclick = () => {
+    if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন এই সুবিধা ব্যবহার করতে পারেন।");
     const t = btn.dataset.dlTpl;
     if (!window.XLSX) return msg("SheetJS লোড হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।");
     const ws = XLSX.utils.json_to_sheet(TEMPLATES[t]);
@@ -689,6 +719,7 @@ document.querySelectorAll("[data-dl-tpl]").forEach(btn => {
 
 document.querySelectorAll("[data-ul-tpl]").forEach(btn => {
   btn.onclick = () => {
+    if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন বাল্ক আপলোড করতে পারেন।");
     const t = btn.dataset.ulTpl;
     S.pendingBulk.isPolyBulk = t === "MCQ_POLY";
     S.pendingBulk.type = t === "MCQ_POLY" ? "MCQ" : t;
@@ -817,6 +848,7 @@ async function sendBulkBatchWithRetry(batchRows, meta, maxRetries = 3) {
 }
 
 $("confirmBulkBtn").onclick = async () => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন বাল্ক ইমপোর্ট করতে পারেন।");
   const { rows, type, fileName } = S.pendingBulk;
   if (!rows.length) return;
   if (!S.api) return msg("Settings থেকে Google Apps Script /exec URL যুক্ত করুন।");
@@ -889,13 +921,16 @@ $("confirmBulkBtn").onclick = async () => {
   }
 };
 
-/* 3. RICH QUESTION EDITOR (WITH CLASS, SUBJECT, CHAPTER, OPTIONS, EXPLANATION) */
+/* 3. RICH QUESTION EDITOR (ADMIN ONLY) */
 document.querySelectorAll("[data-open-entry]").forEach(btn => {
-  btn.onclick = () => openQ(null, btn.dataset.openEntry);
+  btn.onclick = () => {
+    if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন নতুন প্রশ্ন যুক্ত করতে পারেন।");
+    openQ(null, btn.dataset.openEntry);
+  };
 });
-$("newQuestion").onclick = () => openQ(null, "MCQ");
 
 function openQ(item = null, defaultType = "MCQ") {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রশ্ন যুক্ত বা এডিট করতে পারেন।");
   const x = item || {};
   const isPolyMode = defaultType === "MCQ_POLY";
   const qType = isPolyMode ? "MCQ" : (x.type || defaultType);
@@ -1145,6 +1180,7 @@ async function uploadImage(data) {
 
 $("questionForm").onsubmit = async e => {
   e.preventDefault();
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রশ্ন সংরক্ষণ করতে পারেন।");
   const f = e.currentTarget, fd = new FormData(f), raw = Object.fromEntries(fd.entries());
   try {
     const file = f.querySelector('[name="imageFile"]').files[0];
@@ -1188,17 +1224,29 @@ $("questionForm").onsubmit = async e => {
   }
 };
 
-/* 4. QUESTION MANAGEMENT & SMART MULTI-FILTER SEARCH */
+/* 4. SMART CASCADING FILTERS, QUESTION BANK (WITH MCQ OPTIONS IN TABLE & CARD VIEW) & PUBLIC PERMISSIONS */
 function renderFilters() {
-  const fill = (el, list, label) => {
-    const cur = el.value;
-    el.innerHTML = `<option value="">${label}</option>` + list.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
-    el.value = cur;
-  };
-  fill($("fClass"), S.classes, "সব শ্রেণি (Class)");
-  fill($("fSubject"), S.subjects, "সব বিষয় (Subject)");
-  fill($("fChapter"), S.chapters, "সব অধ্যায় (Chapter)");
-  fill($("bulkMoveChapter"), S.chapters, "অধ্যায় পরিবর্তন করুন...");
+  const curCls = $("fClass").value;
+  $("fClass").innerHTML = `<option value="">সব শ্রেণি (Class)</option>` + S.classes.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  $("fClass").value = curCls;
+
+  const availSubjects = S.subjects.filter(s => !curCls || !s.classId || String(s.classId) === String(curCls));
+  const curSub = $("fSubject").value;
+  $("fSubject").innerHTML = `<option value="">সব বিষয় (Subject)</option>` + availSubjects.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  $("fSubject").value = availSubjects.some(s => String(s.id) === String(curSub)) ? curSub : "";
+
+  const activeSub = $("fSubject").value;
+  const availChapters = S.chapters.filter(c =>
+    (!activeSub || String(c.subjectId) === String(activeSub)) &&
+    (!curCls || !c.classId || String(c.classId) === String(curCls))
+  );
+  const curChap = $("fChapter").value;
+  $("fChapter").innerHTML = `<option value="">সব অধ্যায় (Chapter)</option>` + availChapters.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  $("fChapter").value = availChapters.some(c => String(c.id) === String(curChap)) ? curChap : "";
+
+  const curBulkChap = $("bulkMoveChapter").value;
+  $("bulkMoveChapter").innerHTML = `<option value="">অধ্যায় পরিবর্তন করুন...</option>` + S.chapters.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+  $("bulkMoveChapter").value = curBulkChap;
 
   const bCur = $("fBoard").value;
   $("fBoard").innerHTML = `<option value="">সব বোর্ড</option>` + S.boards.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
@@ -1211,34 +1259,74 @@ function filteredQuestions() {
   const type = $("fType").value, src = $("fSource").value, brd = $("fBoard").value;
   const yr = $("fYear").value.trim(), diff = $("fDifficulty").value, lang = $("fLanguage").value;
   const fav = $("fFavOnly").checked;
+  const sortMode = $("fSort").value || "newest";
 
-  return S.questions.filter(x =>
-    (!q || [x.text, x.board, x.year, x.tags, clsName(x.classId), subjName(x.subjectId), chapName(x.chapterId)].join(" ").toLowerCase().includes(q)) &&
-    (!cls || String(x.classId) === String(cls)) &&
-    (!sub || String(x.subjectId) === String(sub)) &&
-    (!chap || String(x.chapterId) === String(chap)) &&
-    (!type || x.type === type) &&
-    (!src || x.sourceType === src) &&
-    (!brd || String(x.board).toLowerCase() === brd.toLowerCase()) &&
-    (!yr || String(x.year) === yr) &&
-    (!diff || x.difficulty === diff) &&
-    (!lang || x.language === lang) &&
-    (!fav || x.favourite)
-  );
+  const list = S.questions.filter(x => {
+    const optText = Array.isArray(x.options) ? x.options.map(o => o.text).join(" ") : "";
+    return (
+      (!q || [x.text, optText, x.board, x.year, x.tags, clsName(x.classId), subjName(x.subjectId), chapName(x.chapterId)].join(" ").toLowerCase().includes(q)) &&
+      (!cls || String(x.classId) === String(cls)) &&
+      (!sub || String(x.subjectId) === String(sub)) &&
+      (!chap || String(x.chapterId) === String(chap)) &&
+      (!type || x.type === type) &&
+      (!src || x.sourceType === src) &&
+      (!brd || String(x.board).toLowerCase() === brd.toLowerCase()) &&
+      (!yr || String(x.year) === yr) &&
+      (!diff || x.difficulty === diff) &&
+      (!lang || x.language === lang) &&
+      (!fav || x.favourite)
+    );
+  });
+
+  if (sortMode === "oldest") return list;
+  if (sortMode === "marks_desc") return [...list].sort((a, b) => (Number(b.marks) || 0) - (Number(a.marks) || 0));
+  if (sortMode === "marks_asc") return [...list].sort((a, b) => (Number(a.marks) || 0) - (Number(b.marks) || 0));
+  return [...list].reverse();
 }
 
-["search", "fClass", "fSubject", "fChapter", "fType", "fSource", "fBoard", "fYear", "fDifficulty", "fLanguage", "fFavOnly"].forEach(id => {
+$("fClass").addEventListener("change", () => { renderFilters(); renderBank(); });
+$("fSubject").addEventListener("change", () => { renderFilters(); renderBank(); });
+["search", "fChapter", "fType", "fSource", "fBoard", "fYear", "fDifficulty", "fLanguage", "fFavOnly", "fSort"].forEach(id => {
   $(id).addEventListener(id === "search" || id === "fYear" ? "input" : "change", renderBank);
 });
 
 $("resetFiltersBtn").onclick = () => {
   ["search", "fClass", "fSubject", "fChapter", "fType", "fSource", "fBoard", "fYear", "fDifficulty", "fLanguage"].forEach(id => ($(id).value = ""));
+  $("fSort").value = "newest";
   $("fFavOnly").checked = false;
+  renderFilters();
   renderBank();
 };
 
 $("viewTableBtn").onclick = () => { S.viewMode = "table"; $("viewTableBtn").classList.add("active"); $("viewCardBtn").classList.remove("active"); renderBank(); };
 $("viewCardBtn").onclick = () => { S.viewMode = "card"; $("viewCardBtn").classList.add("active"); $("viewTableBtn").classList.remove("active"); renderBank(); };
+
+function renderOptionsBlockHtml(q) {
+  if (!Array.isArray(q.options) || !q.options.length) return "";
+  return `<div class="bank-opt-mini-grid">
+    ${q.options.map((o, idx) => `
+      <div class="bank-opt-item ${S.isAdmin && o.correct ? "is-ans" : ""}">
+        <b>${getOptLabel(idx, "bn")}</b> ${esc(o.text)} ${S.isAdmin && o.correct ? "✓" : ""}
+      </div>
+    `).join("")}
+  </div>`;
+}
+
+function renderActionButtonsHtml(x) {
+  const viewBtn = `<button class="actionbtn" onclick="openViewQ('${x.id}')" title="View">👁️ ভিউ</button>`;
+  const addPaperBtn = `<button class="actionbtn secondary" onclick="addSingleToPaper('${x.id}')" title="Add to Paper">+ প্রশ্নপত্র</button>`;
+  if (!S.isAdmin) {
+    return `${viewBtn} ${addPaperBtn}`;
+  }
+  return `
+    ${viewBtn}
+    ${addPaperBtn}
+    <button class="actionbtn ${x.favourite ? "fav-on" : ""}" onclick="toggleFav('${x.id}')" title="Favourite">★</button>
+    <button class="actionbtn" onclick="editQ('${x.id}')" title="Edit">✏️</button>
+    <button class="actionbtn" onclick="dupQ('${x.id}')" title="Duplicate">📋</button>
+    <button class="actionbtn" onclick="delQ('${x.id}')" title="Delete">🗑️</button>
+  `;
+}
 
 function renderBank() {
   const rows = filteredQuestions();
@@ -1252,19 +1340,15 @@ function renderBank() {
   if (S.viewMode === "table") {
     $("questionRows").innerHTML = rows.map(x => `<tr>
       <td><input type="checkbox" class="row-chk" value="${x.id}" ${S.selectedIds.has(String(x.id)) ? "checked" : ""}></td>
-      <td><b>${esc(x.text).slice(0, 150)}</b>${x.imageUrl ? " 🖼️" : ""}<br><small style="color:#64748b">${esc(x.tags || "")}</small></td>
+      <td>
+        <b>${esc(x.text).replace(/\n/g, "<br>")}</b>${x.imageUrl ? " 🖼️" : ""}
+        ${renderOptionsBlockHtml(x)}
+      </td>
       <td><span class="badge">${esc(x.type)}</span><br><small>${x.marks || 1} নম্বর</small></td>
       <td><b>${esc(clsName(x.classId))}</b> • ${esc(subjName(x.subjectId))}<br><small>${esc(chapName(x.chapterId))}</small></td>
       <td>${esc(x.sourceType || "Own")}<br><small>${esc(x.board || "—")} ${x.year ? `(${esc(x.year)})` : ""}</small></td>
       <td>${esc(x.difficulty || "Medium")}</td>
-      <td>
-        <button class="actionbtn ${x.favourite ? "fav-on" : ""}" onclick="toggleFav('${x.id}')" title="Favourite">★</button>
-        <button class="actionbtn" onclick="openViewQ('${x.id}')" title="View">👁️</button>
-        <button class="actionbtn" onclick="editQ('${x.id}')" title="Edit">✏️</button>
-        <button class="actionbtn" onclick="dupQ('${x.id}')" title="Duplicate">📋</button>
-        <button class="actionbtn" onclick="addSingleToPaper('${x.id}')" title="Select for Paper">+📄</button>
-        <button class="actionbtn" onclick="delQ('${x.id}')" title="Delete">🗑️</button>
-      </td>
+      <td>${renderActionButtonsHtml(x)}</td>
     </tr>`).join("");
     renderMath($("questionRows"));
   } else {
@@ -1273,15 +1357,12 @@ function renderBank() {
         <label><input type="checkbox" class="row-chk" value="${x.id}" ${S.selectedIds.has(String(x.id)) ? "checked" : ""}> <span class="badge">${esc(x.type)}</span></label>
         <span>${x.marks || 1} নম্বর • ${esc(x.difficulty || "Medium")}</span>
       </div>
-      <div class="qc-body">${esc(x.text)}</div>
-      <div class="qc-meta">${esc(clsName(x.classId))} › ${esc(subjName(x.subjectId))} › ${esc(chapName(x.chapterId))}</div>
-      <div class="qc-actions">
-        <button class="actionbtn ${x.favourite ? "fav-on" : ""}" onclick="toggleFav('${x.id}')">★ প্রিয়</button>
-        <button class="actionbtn" onclick="openViewQ('${x.id}')">দেখুন</button>
-        <button class="actionbtn" onclick="editQ('${x.id}')">এডিট</button>
-        <button class="actionbtn" onclick="addSingleToPaper('${x.id}')">+ প্রশ্নপত্র</button>
-        <button class="actionbtn" onclick="delQ('${x.id}')">ডিলিট</button>
+      <div class="qc-body">
+        <div><b>${esc(x.text).replace(/\n/g, "<br>")}</b></div>
+        ${renderOptionsBlockHtml(x)}
       </div>
+      <div class="qc-meta">${esc(clsName(x.classId))} › ${esc(subjName(x.subjectId))} › ${esc(chapName(x.chapterId))}</div>
+      <div class="qc-actions">${renderActionButtonsHtml(x)}</div>
     </div>`).join("");
     renderMath($("cardViewWrap"));
   }
@@ -1316,8 +1397,8 @@ window.openViewQ = id => {
     <hr>
     <div style="font-size:15px;line-height:1.7">${esc(q.text).replace(/\n/g, "<br>")}</div>
     ${q.imageUrl ? `<img src="${esc(q.imageUrl)}" style="max-width:100%;margin:10px 0;border-radius:8px">` : ""}
-    ${q.options?.length ? `<ul>${q.options.map((o, i) => `<li><b>${String.fromCharCode(65 + i)}.</b> ${esc(o.text)} ${o.correct ? "✅" : ""}</li>`).join("")}</ul>` : ""}
-    ${q.subQuestions?.length ? `<ul>${q.subQuestions.map(s => `<li><b>(${esc(s.label)})</b> ${esc(s.text)}</li>`).join("")}</ul>` : ""}
+    ${q.options?.length ? `<ul style="margin-top:10px">${q.options.map((o, i) => `<li><b>${getOptLabel(i, "bn")}</b> ${esc(o.text)}</li>`).join("")}</ul>` : ""}
+    ${q.subQuestions?.length ? `<ul style="margin-top:10px">${q.subQuestions.map(s => `<li><b>(${esc(s.label)})</b> ${esc(s.text)}</li>`).join("")}</ul>` : ""}
     ${q.explanation ? `<div class="iconic-explain-box"><div class="iconic-explain-icon">💡</div><div class="iconic-explain-content"><b>ব্যাখ্যা</b><div>${esc(q.explanation)}</div></div></div>` : ""}
   `;
   $("viewQModal").classList.remove("hidden");
@@ -1325,8 +1406,12 @@ window.openViewQ = id => {
 };
 $("closeViewQ").onclick = () => $("viewQModal").classList.add("hidden");
 
-window.editQ = id => openQ(S.questions.find(x => String(x.id) === String(id)));
+window.editQ = id => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রশ্ন এডিট করতে পারেন।");
+  openQ(S.questions.find(x => String(x.id) === String(id)));
+};
 window.dupQ = async id => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রশ্ন ডুপ্লিকেট করতে পারেন।");
   const q = S.questions.find(x => String(x.id) === String(id));
   if (!q) return;
   const copy = { ...q, text: q.text + " (Copy)" };
@@ -1336,10 +1421,12 @@ window.dupQ = async id => {
   msg("প্রশ্নটি ডুপ্লিকেট করা হয়েছে।");
 };
 window.toggleFav = async id => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রিয় (Favourite) আপডেট করতে পারেন।");
   await api("toggleFavourite", { id });
   await refresh();
 };
 window.delQ = async id => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রশ্ন ডিলিট করতে পারেন।");
   if (!confirm("আপনি কি নিশ্চিতভাবে এই প্রশ্নটি ডিলিট করতে চান?")) return;
   await api("deleteQuestion", { id });
   await refresh();
@@ -1350,13 +1437,14 @@ window.addSingleToPaper = id => {
   if (!q) return;
   if (!S.paperQuestions.some(x => String(x.id) === String(id))) {
     S.paperQuestions.push({ ...q, section: q.type });
-    msg("প্রশ্নটি Paper Generator-এ যুক্ত হয়েছে।");
+    msg("প্রশ্নটি প্রশ্নপত্রে যুক্ত হয়েছে।");
   } else {
     msg("এই প্রশ্নটি ইতোমধ্যে প্রশ্নপত্রে আছে।");
   }
 };
 
 $("applyBulkEditBtn").onclick = async () => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন বাল্ক এডিট করতে পারেন।");
   const ids = [...S.selectedIds];
   const updates = {};
   if ($("bulkMoveChapter").value) updates.chapterId = $("bulkMoveChapter").value;
@@ -1369,6 +1457,7 @@ $("applyBulkEditBtn").onclick = async () => {
 };
 
 $("bulkDeleteBtn").onclick = async () => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রশ্ন ডিলিট করতে পারেন।");
   const ids = [...S.selectedIds];
   if (!confirm(`আপনি কি নিশ্চিতভাবে ${ids.length}টি প্রশ্ন ডিলিট করতে চান?`)) return;
   await api("bulkDeleteQuestions", { ids });
@@ -1384,6 +1473,7 @@ $("addSelectedToPaperBtn").onclick = () => {
 };
 
 $("exportBtn").onclick = () => {
+  if (!S.isAdmin) return msg("এক্সেল এক্সপোর্ট শুধুমাত্র অ্যাডমিনের জন্য সংরক্ষিত।");
   if (!window.XLSX) return msg("Excel লাইব্রেরি লোড হয়নি।");
   const data = filteredQuestions().map(x => ({
     Class: clsName(x.classId), Subject: subjName(x.subjectId), Chapter: chapName(x.chapterId),
@@ -1394,7 +1484,7 @@ $("exportBtn").onclick = () => {
   XLSX.writeFile(wb, "QuestionBankPro_Filtered_Export.xlsx");
 };
 
-/* 5. SMART PAPER GENERATOR (CLASS + SUBJECT + 1/2/3 COLUMNS + EDIT + EXPORT) */
+/* 5. SMART PAPER GENERATOR */
 document.querySelectorAll("[data-toggle-wiz]").forEach(h => {
   h.onclick = () => h.parentElement.classList.toggle("collapsed");
 });
@@ -2012,6 +2102,7 @@ $("downloadPdfBtn").onclick = async () => {
 };
 
 $("savePaper").onclick = async () => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রশ্নপত্র সংরক্ষণ করতে পারেন।");
   if (!S.paperQuestions.length) return msg("আগে প্রশ্নপত্র তৈরি করুন।");
   await api("savePaper", {
     title: $("editableExam")?.innerText || $("pExam").value || "Examination",
@@ -2056,6 +2147,7 @@ function renderPendingQueue() {
 }
 
 window.approvePendingItem = async idx => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন অনুমোদন দিতে পারেন।");
   const item = S.pendingQuestions[idx];
   if (!item) return;
   S.pendingQuestions.splice(idx, 1);
@@ -2071,13 +2163,14 @@ window.approvePendingItem = async idx => {
 };
 
 window.rejectPendingItem = idx => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন বাতিল করতে পারেন।");
   S.pendingQuestions.splice(idx, 1);
   saveLocalExtras();
   renderAll();
   msg("পেন্ডিং প্রশ্ন বাতিল করা হয়েছে।");
 };
 
-/* 7. ACADEMIC SETUP & SETTINGS/BACKUP */
+/* 7. ACADEMIC SETUP & SETTINGS/FONT/PASSWORD/BACKUP */
 function renderSetup() {
   const tab = S.tab;
   const headers = {
@@ -2112,6 +2205,7 @@ document.querySelectorAll("[data-tab]").forEach(b => {
 });
 
 window.openAcademic = (tab, id = null) => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন একাডেমিক সেটআপ পরিবর্তন করতে পারেন।");
   const x = id ? S[tab].find(i => String(i.id) === String(id)) : {};
   $("academicModalTitle").textContent = (id ? "সম্পাদনা: " : "নতুন যুক্ত করুন: ") + tab;
   $("academicForm").dataset.tab = tab;
@@ -2141,6 +2235,7 @@ $("closeAcademic").onclick = $("cancelAcademic").onclick = () => $("academicModa
 
 $("academicForm").onsubmit = async e => {
   e.preventDefault();
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন সেটআপ সংরক্ষণ করতে পারেন।");
   const f = e.currentTarget;
   const data = Object.fromEntries(new FormData(f).entries());
   await api("saveAcademic", { entity: f.dataset.tab, id: f.dataset.id, data });
@@ -2150,6 +2245,7 @@ $("academicForm").onsubmit = async e => {
 };
 
 window.delAcademic = async (tab, id) => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন ডিলিট করতে পারেন।");
   if (!confirm("আপনি কি নিশ্চিতভাবে এটি ডিলিট করতে চান?")) return;
   try {
     await api("deleteAcademic", { entity: tab, id });
@@ -2158,6 +2254,24 @@ window.delAcademic = async (tab, id) => {
   } catch (e) {
     msg(e.message);
   }
+};
+
+/* General Font & Admin Password Change */
+$("applyGeneralFontBtn").onclick = () => {
+  applyGeneralFont($("generalFontSelect").value);
+  msg("ওয়েবসাইটের জেনারেল ফন্ট পরিবর্তন করা হয়েছে!");
+};
+
+$("changePassBtn").onclick = () => {
+  if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন পাসওয়ার্ড পরিবর্তন করতে পারেন।");
+  const cur = $("curPassInput").value.trim();
+  const next = $("newPassInput").value.trim();
+  if (cur !== getAdminPass()) return msg("বর্তমান পাসওয়ার্ড সঠিক নয়।");
+  if (next.length < 4) return msg("নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।");
+  localStorage.setItem("qbp_admin_pass", next);
+  $("curPassInput").value = "";
+  $("newPassInput").value = "";
+  msg("অ্যাডমিন পাসওয়ার্ড সফলভাবে আপডেট হয়েছে!");
 };
 
 function renderAdminLogs() {
@@ -2240,6 +2354,7 @@ $("lang").onclick = () => {
 
 $("year").textContent = new Date().getFullYear();
 $("apiUrl").value = S.api;
+applyGeneralFont(S.generalFont);
 loadLocalExtras();
 syncModeInputs();
 renderAll();
