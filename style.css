@@ -9,13 +9,14 @@
   --sidebar: #0f172a;
   --sidebar-ink: #e2e8f0;
   --radius: 14px;
+  --app-font: 'Kalpurush', 'Hind Siliguri', 'Inter', system-ui, sans-serif;
 }
 
 * { box-sizing: border-box; }
 
 body {
   margin: 0;
-  font-family: 'Kalpurush', 'Hind Siliguri', 'Inter', system-ui, sans-serif;
+  font-family: var(--app-font);
   background: var(--bg);
   color: var(--ink);
   font-size: 14.5px;
@@ -378,7 +379,7 @@ textarea { min-height: 95px; resize: vertical; }
 .recent-item b { display: block; font-size: 13.5px; color: #0f172a; }
 .recent-item small { color: #475569; font-size: 12px; }
 
-/* MODEL TEST: BOLD LARGE MIDDLE QUESTION + SPACIOUS READABLE OPTION BOXES + EXPLANATION */
+/* MODEL TEST */
 .modern-mock-list { display: grid; gap: 18px; }
 
 .modern-q-card {
@@ -405,11 +406,7 @@ textarea { min-height: 95px; resize: vertical; }
   line-height: 1.55;
 }
 
-.mock-opts-readable-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 11px;
-}
+.mock-opts-readable-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 
 .mock-opt-readable-btn {
   display: flex;
@@ -477,7 +474,7 @@ textarea { min-height: 95px; resize: vertical; }
 .bp-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 10px; }
 .summary-report { background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 10px; font-size: 13px; }
 
-/* Question Bank Filters & Table */
+/* Question Bank Filters, Table & Card View (With MCQ Options) */
 .filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); gap: 9px; margin-bottom: 14px; }
 .chk-pill { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; cursor: pointer; background: #fff; }
 .chk-pill input { width: auto; }
@@ -490,14 +487,28 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; font-size: 13px; }
 th { background: #f8fafc; font-weight: 700; color: #1e293b; }
 .badge { padding: 3px 8px; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: 11px; font-weight: 700; }
-.actionbtn { padding: 4px 8px; font-size: 12px; margin-right: 3px; }
+.actionbtn { padding: 4px 8px; font-size: 12px; margin-right: 3px; margin-bottom: 3px; }
 .fav-on { color: #d97706; border-color: #fcd34d; background: #fffbeb; }
 
-.q-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-.q-card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
+.bank-opt-mini-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 10px;
+  margin-top: 7px;
+  padding: 7px 9px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.bank-opt-item.is-ans { color: #15803d; font-weight: 700; }
+
+.q-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.q-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
 .q-card .qc-top { display: flex; justify-content: space-between; align-items: center; }
-.q-card .qc-body { font-size: 14px; line-height: 1.6; }
+.q-card .qc-body { font-size: 14px; line-height: 1.55; }
 .q-card .qc-meta { font-size: 12px; color: var(--muted); }
+.q-card .qc-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; padding-top: 6px; border-top: 1px solid #f1f5f9; }
 
 /* Paper Generator & 3-Mode Selector */
 .papergrid { display: grid; grid-template-columns: 365px 1fr; gap: 18px; align-items: start; }
@@ -585,7 +596,7 @@ th { background: #f8fafc; font-weight: 700; color: #1e293b; }
 @media (max-width: 960px) {
   .sidebar { position: fixed; left: -270px; top: 0; bottom: 0; z-index: 900; transition: 0.2s; }
   .sidebar.open { left: 0; }
-  .papergrid, .twocol, .qformgrid, .mock-opts-readable-grid { grid-template-columns: 1fr; }
+  .papergrid, .twocol, .qformgrid, .mock-opts-readable-grid, .bank-opt-mini-grid { grid-template-columns: 1fr; }
 }
 
 @media print {
