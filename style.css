@@ -686,3 +686,55 @@ th { background: #f8fafc; font-weight: 700; color: #1e293b; }
   .page-break-marker { color: transparent; border-top-color: transparent; height: 0; margin: 0; padding: 0; }
   [contenteditable="true"] { outline: none !important; background: transparent !important; }
 }
+
+/* Compact Top Config Bar, Popovers & Fit-to-Screen Preview */
+.compact-config-bar {
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  position: relative;
+  z-index: 35;
+}
+.config-popover {
+  margin-top: 10px;
+  padding: 14px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+}
+.formgrid4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 900px) {
+  .formgrid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.preview-full-card {
+  padding: 14px;
+}
+.preview-fit-viewport {
+  width: 100%;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  background: #f1f5f9;
+  padding: 12px;
+  border-radius: 10px;
+}
+.preview-fit-viewport.fit-screen-mode {
+  max-height: calc(100vh - 215px);
+  align-items: flex-start;
+}
+.preview-fit-viewport.fit-screen-mode .paperpreview {
+  transform: scale(0.82);
+  transform-origin: top center;
+  margin-bottom: -140px;
+}
+#quickEnFilterBtn.active,
+.config-pop-btn.active,
+#fitScreenToggleBtn.active {
+  background: #1d4ed8;
+  color: #fff;
+  border-color: #1d4ed8;
+}
