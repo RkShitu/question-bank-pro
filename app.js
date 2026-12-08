@@ -2,6 +2,9 @@ const $ = id => document.getElementById(id);
 const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwGe_fZ-Oc8w-HwzaYDcvJK_vvveYRIY7wqQLD1khGBkvnKRIP41vi8LADoJINnmBYxQA/exec";
 
 function getAdminPass() {
+  if (S.sheetAdminPass && String(S.sheetAdminPass).trim()) {
+    return String(S.sheetAdminPass).trim();
+  }
   return localStorage.getItem("qbp_admin_pass") || "admin123";
 }
 
@@ -11,6 +14,7 @@ const S = {
   generalFont: localStorage.getItem("qbp_general_font") || "'Kalpurush', 'Hind Siliguri', 'Inter', system-ui, sans-serif",
   generalFontSize: localStorage.getItem("qbp_general_font_size") || "16px",
   isAdmin: sessionStorage.getItem("qbp_is_admin") === "1",
+  sheetAdminPass: "",
   classes: [], subjects: [], chapters: [], topics: [],
   questions: [], pendingQuestions: [], leaderboard: [], adminLoginLogs: [],
   boards: [], sources: [], papers: [], uploadLogs: [],
@@ -33,9 +37,177 @@ const S = {
 const PUBLIC_VIEWS = ["dashboard", "bank", "mocktest", "paper"];
 const TYPES = ["MCQ", "CQ", "Short Question", "Broad Question", "Image-based Question"];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const clsName = id => S.classes.find(x => String(x.id) === String(id))?.name || "—";
-const subjName = id => S.subjects.find(x => String(x.id) === String(id))?.name || "—";
-const chapName = id => S.chapters.find(x => String(x.id) === String(id))?.name || "—";
+
+function normKey(v) {
+  return String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function makeSlugId(prefix, label) {
+  const clean = String(label ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "_")
+    .replace(/^_+|_+$/g, "");
+  return `${prefix}_${clean || Math.random().toString(36).slice(2, 8)}`;
+}
+
+/* AUTO-SYNC ACADEMIC DROPDOWNS & OPTIONS FROM ANY QUESTION/SHEET FIELDS */
+function hydrateQuestionsAndAcademicAuto() {
+  if (!Array.isArray(S.classes)) S.classes = [];
+  if (!Array.isArray(S.subjects)) S.subjects = [];
+  if (!Array.isArray(S.chapters)) S.chapters = [];
+  if (!Array.isArray(S.topics)) S.topics = [];
+  if (!Array.isArray(S.boards)) S.boards = [];
+  if (!Array.isArray(S.questions)) S.questions = [];
+
+  const ensureClass = (rawId, rawName) => {
+    const cleanName = String(rawName ?? "").trim();
+    const cleanId = String(rawId ?? "").trim();
+    let found = S.classes.find(c =>
+      (cleanId && (String(c.id) === cleanId || normKey(c.name) === normKey(cleanId))) ||
+      (cleanName && (normKey(c.name) === normKey(cleanName) || String(c.id) === cleanName))
+    );
+    if (!found && (cleanName || cleanId)) {
+      const nameVal = cleanName || cleanId;
+      const idVal = cleanId && !normKey(cleanId).includes(" ") ? cleanId : makeSlugId("cls", nameVal);
+      found = { id: idVal, name: nameVal, level: "", group: "" };
+      S.classes.push(found);
+    }
+    return found;
+  };
+
+  const ensureSubject = (rawId, rawName, classId) => {
+    const cleanName = String(rawName ?? "").trim();
+    const cleanId = String(rawId ?? "").trim();
+    let found = S.subjects.find(s =>
+      (cleanId && (String(s.id) === cleanId || normKey(s.name) === normKey(cleanId))) ||
+      (cleanName && (normKey(s.name) === normKey(cleanName) || String(s.id) === cleanName))
+    );
+    if (!found && (cleanName || cleanId)) {
+      const nameVal = cleanName || cleanId;
+      const idVal = cleanId && !normKey(cleanId).includes(" ") ? cleanId : makeSlugId("sub", nameVal);
+      found = { id: idVal, name: nameVal, code: "", classId: classId || "", language: "" };
+      S.subjects.push(found);
+    } else if (found && classId && !found.classId) {
+      found.classId = classId;
+    }
+    return found;
+  };
+
+  const ensureChapter = (rawId, rawName, subjectId, classId) => {
+    const cleanName = String(rawName ?? "").trim();
+    const cleanId = String(rawId ?? "").trim();
+    let found = S.chapters.find(ch =>
+      (cleanId && (String(ch.id) === cleanId || normKey(ch.name) === normKey(cleanId))) ||
+      (cleanName && normKey(ch.name) === normKey(cleanName) && (!subjectId || !ch.subjectId || String(ch.subjectId) === String(subjectId)))
+    );
+    if (!found && (cleanName || cleanId)) {
+      const nameVal = cleanName || cleanId;
+      const idVal = cleanId && !normKey(cleanId).includes(" ") ? cleanId : makeSlugId("chap", `${subjectId || ""}_${nameVal}`);
+      found = { id: idVal, name: nameVal, subjectId: subjectId || "", classId: classId || "", number: "" };
+      S.chapters.push(found);
+    } else if (found) {
+      if (subjectId && !found.subjectId) found.subjectId = subjectId;
+      if (classId && !found.classId) found.classId = classId;
+    }
+    return found;
+  };
+
+  const ensureTopic = (rawId, rawName, chapterId) => {
+    const cleanName = String(rawName ?? "").trim();
+    const cleanId = String(rawId ?? "").trim();
+    if (!cleanName && !cleanId) return null;
+    let found = S.topics.find(tp =>
+      (cleanId && (String(tp.id) === cleanId || normKey(tp.name) === normKey(cleanId))) ||
+      (cleanName && normKey(tp.name) === normKey(cleanName))
+    );
+    if (!found) {
+      const nameVal = cleanName || cleanId;
+      const idVal = cleanId && !normKey(cleanId).includes(" ") ? cleanId : makeSlugId("top", nameVal);
+      found = { id: idVal, name: nameVal, chapterId: chapterId || "" };
+      S.topics.push(found);
+    } else if (chapterId && !found.chapterId) {
+      found.chapterId = chapterId;
+    }
+    return found;
+  };
+
+  const ensureBoard = rawBoard => {
+    const bName = String(rawBoard ?? "").trim();
+    if (!bName) return;
+    const exists = S.boards.some(b => normKey(b.name) === normKey(bName));
+    if (!exists) {
+      S.boards.push({ id: makeSlugId("brd", bName), name: bName, code: "" });
+    }
+  };
+
+  S.questions = S.questions.map(q => {
+    const item = { ...q };
+
+    if (!item.text) {
+      item.text = String(item.Question || item.question || item["Main Question"] || item.Main_Question || "").trim();
+    }
+    if (!item.type) {
+      item.type = String(item.Type || item.type || (item["Option A"] || item["Option_A"] ? "MCQ" : item["Sub Question A"] ? "CQ" : "MCQ")).trim();
+    }
+    if (item.marks === undefined || item.marks === null || item.marks === "") {
+      item.marks = Number(item.Marks || item.marks) || (item.type === "CQ" ? 10 : 1);
+    }
+    if (!item.difficulty) item.difficulty = String(item.Difficulty || item.difficulty || "Medium").trim();
+    if (!item.board) item.board = String(item.Board || item.board || "").trim();
+    if (!item.year) item.year = String(item.Year || item.year || "").trim();
+    if (!item.sourceType) item.sourceType = String(item.Source || item.source || item.sourceType || "Own Questions").trim();
+    if (!item.language) item.language = String(item.Language || item.language || "Bangla").trim();
+    if (!item.tags) item.tags = String(item.Tags || item.tags || "").trim();
+    if (!item.explanation) item.explanation = String(item.Explanation || item.explanation || "").trim();
+
+    if (!Array.isArray(item.options) || !item.options.length) {
+      const rawAns = String(item["Right Answer"] || item["Correct Answer"] || item.rightAnswer || item.answer || "").trim().toUpperCase();
+      const mapAns = rawAns === "ক" ? "A" : rawAns === "খ" ? "B" : rawAns === "গ" ? "C" : rawAns === "ঘ" ? "D" : rawAns;
+      const optPairs = [
+        ["A", item["Option A"] ?? item["Option_A"] ?? item.optA ?? item.opt_0],
+        ["B", item["Option B"] ?? item["Option_B"] ?? item.optB ?? item.opt_1],
+        ["C", item["Option C"] ?? item["Option_C"] ?? item.optC ?? item.opt_2],
+        ["D", item["Option D"] ?? item["Option_D"] ?? item.optD ?? item.opt_3]
+      ];
+      const builtOpts = optPairs
+        .map(([ltr, val]) => ({ text: String(val ?? "").trim(), correct: mapAns === ltr }))
+        .filter(o => o.text);
+      if (builtOpts.length) item.options = builtOpts;
+    }
+
+    const clsObj = ensureClass(item.classId, item.class || item.Class || item.className);
+    if (clsObj) item.classId = clsObj.id;
+
+    const subObj = ensureSubject(item.subjectId, item.subject || item.Subject || item.subjectName, item.classId);
+    if (subObj) item.subjectId = subObj.id;
+
+    const chapObj = ensureChapter(item.chapterId, item.chapter || item.Chapter || item.chapterName, item.subjectId, item.classId);
+    if (chapObj) item.chapterId = chapObj.id;
+
+    const topObj = ensureTopic(item.topicId, item.topic || item.Topic || item.topicName, item.chapterId);
+    if (topObj) item.topicId = topObj.id;
+
+    if (item.board) ensureBoard(item.board);
+    return item;
+  });
+
+  // Also hydrate any standalone Class/Subject/Chapter/Topic/Board entries from sheet arrays
+  S.subjects.forEach(s => {
+    const c = ensureClass(s.classId, s.class || s.Class || s.className);
+    if (c && !s.classId) s.classId = c.id;
+  });
+  S.chapters.forEach(ch => {
+    const c = ensureClass(ch.classId, ch.class || ch.Class || ch.className);
+    if (c && !ch.classId) ch.classId = c.id;
+    const s = ensureSubject(ch.subjectId, ch.subject || ch.Subject || ch.subjectName, ch.classId);
+    if (s && !ch.subjectId) ch.subjectId = s.id;
+  });
+  S.topics.forEach(tp => {
+    const ch = ensureChapter(tp.chapterId, tp.chapter || tp.Chapter || tp.chapterName, tp.subjectId, tp.classId);
+    if (ch && !tp.chapterId) tp.chapterId = ch.id;
+  });
+}
 
 const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
 function formatSerialNum(num, style) {
@@ -62,6 +234,10 @@ function getCognitiveTier(q) {
   if (diff === "hard" || /বিশ্লেষণ|মূল্যায়ন|যাচাই|সম্ভাব্যতা|analyse|evaluate|prove/.test(text)) return "application";
   return "comprehension";
 }
+
+const clsName = id => S.classes.find(x => String(x.id) === String(id) || normKey(x.name) === normKey(id))?.name || String(id || "—");
+const subjName = id => S.subjects.find(x => String(x.id) === String(id) || normKey(x.name) === normKey(id))?.name || String(id || "—");
+const chapName = id => S.chapters.find(x => String(x.id) === String(id) || normKey(x.name) === normKey(id))?.name || String(id || "—");
 
 let toastTimer = null;
 function msg(t) {
@@ -207,7 +383,7 @@ async function api(action, data = {}, opts = {}) {
   }
 }
 
-/* Admin Login & DB Log */
+/* Admin Login & DB Log (Supports Google Sheet Password Override) */
 async function recordAdminLoginToDB(status) {
   const entry = {
     id: "adm_log_" + Date.now(),
@@ -274,6 +450,31 @@ if ($("adminLoginForm")) {
   $("adminLoginForm").onsubmit = async e => {
     e.preventDefault();
     const pw = $("adminPassInput").value.trim();
+
+    // If API is configured, check latest sheet password if returned
+    if (S.api) {
+      try {
+        const chk = await api("verifyAdminPass", { password: pw }, { showLoader: false, timeoutMs: 8000 });
+        if (chk && typeof chk.valid === "boolean") {
+          if (chk.valid) {
+            if (chk.adminPass) S.sheetAdminPass = String(chk.adminPass).trim();
+            S.isAdmin = true;
+            sessionStorage.setItem("qbp_is_admin", "1");
+            $("adminLoginModal").classList.add("hidden");
+            await recordAdminLoginToDB("Success");
+            applyAdminState();
+            msg("অ্যাডমিন প্যানেল আনলক হয়েছে!");
+          } else {
+            await recordAdminLoginToDB("Failed");
+            msg("ভুল পাসওয়ার্ড!");
+          }
+          return;
+        }
+      } catch (_) {
+        // Fallback to local/bootstrap password check
+      }
+    }
+
     if (pw === getAdminPass()) {
       S.isAdmin = true;
       sessionStorage.setItem("qbp_is_admin", "1");
@@ -303,6 +504,7 @@ async function refresh() {
   loadLocalExtras();
   if (!S.api) {
     conn(false, "সংযুক্ত নয়");
+    hydrateQuestionsAndAcademicAuto();
     renderAll();
     return false;
   }
@@ -311,7 +513,13 @@ async function refresh() {
     if (r.data && typeof r.data === "object") {
       Object.assign(S, r.data);
     }
+    const sheetPass = r.adminPass || r.data?.adminPass || r.settings?.adminPass || r.data?.settings?.adminPass || "";
+    if (sheetPass) {
+      S.sheetAdminPass = String(sheetPass).trim();
+      localStorage.setItem("qbp_admin_pass", S.sheetAdminPass);
+    }
     loadLocalExtras();
+    hydrateQuestionsAndAcademicAuto();
     renderAll();
     conn(true, "Google Sheets সংযুক্ত");
     if ($("sideCounts")) $("sideCounts").textContent = `${S.questions.length} প্রশ্ন • ${S.classes.length} শ্রেণি`;
@@ -320,6 +528,7 @@ async function refresh() {
   } catch (e) {
     conn(false, "সংযোগ ব্যর্থ");
     if ($("connectMsg")) $("connectMsg").textContent = e.message;
+    hydrateQuestionsAndAcademicAuto();
     renderAll();
     if (S.isAdmin) msg(e.message);
     return false;
@@ -362,6 +571,7 @@ if ($("menu")) $("menu").onclick = () => $("sidebar").classList.toggle("open");
 if ($("refreshBtn")) $("refreshBtn").onclick = () => refresh();
 
 function renderAll() {
+  hydrateQuestionsAndAcademicAuto();
   renderAutoScrollRecentQuestions();
   renderDashboardLeaderboard();
   renderStats();
@@ -449,8 +659,8 @@ function renderDrilldown() {
     box.style.display = "grid";
     box.innerHTML = S.classes.map(c => {
       const qCount = S.questions.filter(q => String(q.classId) === String(c.id)).length;
-      const subCount = S.subjects.filter(s => String(s.classId) === String(c.id) || !s.classId).length;
-      const chapCount = S.chapters.filter(ch => String(ch.classId) === String(c.id)).length;
+      const subCount = S.subjects.filter(s => !s.classId || String(s.classId) === String(c.id)).length;
+      const chapCount = S.chapters.filter(ch => String(ch.classId) === String(c.id) || !ch.classId).length;
       return `<div class="drill-card" onclick="setDrillClass('${c.id}')">
         <div>
           <b>🎓 ${esc(c.name)}</b>
@@ -741,28 +951,23 @@ if ($("retakeMockBtn")) {
 /* SEPARATE BULK EXCEL TEMPLATES & FAST NON-BLOCKING BACKGROUND UPLOAD */
 const TEMPLATES = {
   MCQ: [
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "১ ফ্যারাডে সমান কত কুলম্ব?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Correct Answer": "A", Explanation: "1 mole electron = 96500 C", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "faraday" },
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "1 Faraday is equal to how many Coulombs?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Correct Answer": "A", Explanation: "1 mole electron = 96500 C", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "English", Tags: "faraday, english-version" }
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "১ ফ্যারাডে সমান কত কুলম্ব?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Right Answer": "A", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "faraday", Explanation: "1 mole electron = 96500 C" },
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "1 Faraday is equal to how many Coulombs?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Right Answer": "A", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "English", Tags: "faraday, english-version", Explanation: "1 mole electron = 96500 C" }
   ],
   MCQ_POLY: [
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Question: "তড়িৎ বিশ্লেষ্যের ক্ষেত্রে—", "Statement i": "এটি দ্রবণে আয়ন উৎপন্ন করে", "Statement ii": "তড়িৎ পরিবহন করে", "Statement iii": "গলিত অবস্থায় পরিবাহী হয়", Footer: "নিচের কোনটি সঠিক?", "Option A": "i ও ii", "Option B": "i ও iii", "Option C": "ii ও iii", "Option D": "i, ii ও iii", "Correct Answer": "D", Marks: 1, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "poly" },
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Question: "In case of electrolytes—", "Statement i": "Produces ions in solution", "Statement ii": "Conducts electricity", "Statement iii": "Conducts in molten state", Footer: "Which one is correct?", "Option A": "i & ii", "Option B": "i & iii", "Option C": "ii & iii", "Option D": "i, ii & iii", "Correct Answer": "D", Marks: 1, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "English", Tags: "poly, english-version" }
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolytes", Question: "তড়িৎ বিশ্লেষ্যের ক্ষেত্রে—", "Statement i": "এটি দ্রবণে আয়ন উৎপন্ন করে", "Statement ii": "তড়িৎ পরিবহন করে", "Statement iii": "গলিত অবস্থায় পরিবাহী হয়", Footer: "নিচের কোনটি সঠিক?", "Option A": "i ও ii", "Option B": "i ও iii", "Option C": "ii ও iii", "Option D": "i, ii ও iii", "Right Answer": "D", Marks: 1, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "poly", Explanation: "সবগুলো বিবৃতি সঠিক।" }
   ],
   CQ: [
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Galvanic Cell", "Main Question": "Zn(s) | Zn2+(aq) || Cu2+(aq) | Cu(s) কোষটি লক্ষ্য কর।", "Sub Question A": "তড়িৎদ্বার বিভব কী?", "Sub Question B": "লবণ সেতুর ভূমিকা লেখ।", "Sub Question C": "কোষটির EMF নির্ণয় কর।", "Sub Question D": "বিক্রিয়াটি স্বতঃস্ফূর্ত হবে কি না বিশ্লেষণ কর।", Marks: 10, Difficulty: "Medium", Board: "Chattogram", Year: 2023, Source: "Board Questions", Language: "Bangla", Tags: "galvanic" },
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Galvanic Cell", "Main Question": "Observe the cell: Zn(s) | Zn2+(aq) || Cu2+(aq) | Cu(s).", "Sub Question A": "What is electrode potential?", "Sub Question B": "Write the role of salt bridge.", "Sub Question C": "Calculate the EMF of the cell.", "Sub Question D": "Analyze whether the reaction is spontaneous.", Marks: 10, Difficulty: "Medium", Board: "Chattogram", Year: 2023, Source: "Board Questions", Language: "English", Tags: "galvanic, english-version" }
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Galvanic Cell", "Main Question": "Zn(s) | Zn2+(aq) || Cu2+(aq) | Cu(s) কোষটি লক্ষ্য কর।", "Sub Question A": "তড়িৎদ্বার বিভব কী?", "Sub Question B": "লবণ সেতুর ভূমিকা লেখ।", "Sub Question C": "কোষটির EMF নির্ণয় কর।", "Sub Question D": "বিক্রিয়াটি স্বতঃস্ফূর্ত হবে কি না বিশ্লেষণ কর।", Marks: 10, Difficulty: "Medium", Board: "Chattogram", Year: 2023, Source: "Board Questions", Language: "Bangla", Tags: "galvanic", Explanation: "" }
   ],
   "Short Question": [
-    { Class: "Class 10", Subject: "Physics", Chapter: "Motion", Topic: "Acceleration", Question: "ত্বরণ কাকে বলে? এর একক ও মাত্রা লেখ।", Marks: 2, Difficulty: "Easy", Board: "Rajshahi", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "motion" },
-    { Class: "Class 10", Subject: "Physics", Chapter: "Motion", Topic: "Acceleration", Question: "Define acceleration. Write its unit and dimension.", Marks: 2, Difficulty: "Easy", Board: "Rajshahi", Year: 2024, Source: "Board Questions", Language: "English", Tags: "motion, english-version" }
+    { Class: "Class 10", Subject: "Physics", Chapter: "Motion", Topic: "Acceleration", Question: "ত্বরণ কাকে বলে? এর একক ও মাত্রা লেখ।", Marks: 2, Difficulty: "Easy", Board: "Rajshahi", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "motion", Explanation: "" }
   ],
   "Broad Question": [
-    { Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "বেনজিনের নাইট্রেশন বিক্রিয়ার কৌশল বর্ণনা কর।", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "Bangla", Tags: "organic" },
-    { Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "Describe the mechanism of nitration reaction of benzene.", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "English", Tags: "organic, english-version" }
+    { Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "বেনজিনের নাইট্রেশন বিক্রিয়ার কৌশল বর্ণনা কর।", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "Bangla", Tags: "organic", Explanation: "" }
   ],
   "Image-based Question": [
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram" },
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "Write the reaction of the electrolytic cell shown above.", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "Fig: Electrolytic cell", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "English", Tags: "diagram, english-version" }
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram", Explanation: "" }
   ]
 };
 
@@ -836,7 +1041,7 @@ if ($("typedExcelInput")) {
           if (!isPolyBulk) base.type = String(r.Type || r.type || qType).trim();
 
           if (base.type === "MCQ" || r["Option A"] || r.Option_A) {
-            const ans = String(r["Correct Answer"] || r["Right Answer"] || r.Correct_Answer || r.answer || "").trim().toUpperCase();
+            const ans = String(r["Right Answer"] || r["Correct Answer"] || r["Right_Answer"] || r.answer || "").trim().toUpperCase();
             const mapAns = ans === "ক" ? "A" : ans === "খ" ? "B" : ans === "গ" ? "C" : ans === "ঘ" ? "D" : ans;
             base.rightAnswer = mapAns || "A";
             base.options = ["A", "B", "C", "D"]
@@ -1311,9 +1516,10 @@ function renderFilters() {
   if (!$("fClass")) return;
   const curCls = $("fClass").value;
   $("fClass").innerHTML = `<option value="">সব শ্রেণি (Class)</option>` + S.classes.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
-  $("fClass").value = curCls;
+  $("fClass").value = S.classes.some(c => String(c.id) === String(curCls)) ? curCls : "";
 
-  const availSubjects = S.subjects.filter(s => !curCls || !s.classId || String(s.classId) === String(curCls));
+  const activeCls = $("fClass").value;
+  const availSubjects = S.subjects.filter(s => !activeCls || !s.classId || String(s.classId) === String(activeCls));
   const curSub = $("fSubject").value;
   $("fSubject").innerHTML = `<option value="">সব বিষয় (Subject)</option>` + availSubjects.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
   $("fSubject").value = availSubjects.some(s => String(s.id) === String(curSub)) ? curSub : "";
@@ -1321,7 +1527,7 @@ function renderFilters() {
   const activeSub = $("fSubject").value;
   const availChapters = S.chapters.filter(c =>
     (!activeSub || String(c.subjectId) === String(activeSub)) &&
-    (!curCls || !c.classId || String(c.classId) === String(curCls))
+    (!activeCls || !c.classId || String(c.classId) === String(activeCls))
   );
   const curChap = $("fChapter").value;
   $("fChapter").innerHTML = `<option value="">সব অধ্যায় (Chapter)</option>` + availChapters.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
@@ -1330,13 +1536,13 @@ function renderFilters() {
   if ($("bulkMoveChapter")) {
     const curBulkChap = $("bulkMoveChapter").value;
     $("bulkMoveChapter").innerHTML = `<option value="">অধ্যায় পরিবর্তন করুন...</option>` + S.chapters.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
-    $("bulkMoveChapter").value = curBulkChap;
+    $("bulkMoveChapter").value = S.chapters.some(c => String(c.id) === String(curBulkChap)) ? curBulkChap : "";
   }
 
   if ($("fBoard")) {
     const bCur = $("fBoard").value;
     $("fBoard").innerHTML = `<option value="">সব বোর্ড</option>` + S.boards.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
-    $("fBoard").value = bCur;
+    $("fBoard").value = S.boards.some(b => String(b.name) === String(bCur)) ? bCur : "";
   }
 }
 
@@ -1358,10 +1564,10 @@ function filteredQuestions() {
       (!chap || String(x.chapterId) === String(chap)) &&
       (!type || x.type === type) &&
       (!src || x.sourceType === src) &&
-      (!brd || String(x.board).toLowerCase() === brd.toLowerCase()) &&
+      (!brd || normKey(x.board) === normKey(brd)) &&
       (!yr || String(x.year) === yr) &&
-      (!diff || x.difficulty === diff) &&
-      (!lang || x.language === lang) &&
+      (!diff || normKey(x.difficulty) === normKey(diff)) &&
+      (!lang || normKey(x.language) === normKey(lang)) &&
       (!fav || x.favourite)
     );
   });
@@ -1398,7 +1604,8 @@ function renderOptionsBlockHtml(q) {
   return `<div class="bank-opt-mini-grid">
     ${q.options.map((o, idx) => `
       <div class="bank-opt-item ${S.isAdmin && o.correct ? "is-ans" : ""}">
-        <b>${getOptLabel(idx, "bn")}</b> ${esc(o.text)} ${S.isAdmin && o.correct ? "✓" : ""}
+        <span class="opt-lbl">${getOptLabel(idx, "bn")}</span>
+        <span class="opt-txt">${esc(o.text)} ${S.isAdmin && o.correct ? "✓" : ""}</span>
       </div>
     `).join("")}
   </div>`;
@@ -1434,7 +1641,7 @@ function renderBank() {
     $("questionRows").innerHTML = rows.map(x => `<tr>
       <td><input type="checkbox" class="row-chk" value="${x.id}" ${S.selectedIds.has(String(x.id)) ? "checked" : ""}></td>
       <td>
-        <b>${esc(x.text).replace(/\n/g, "<br>")}</b>${x.imageUrl ? " 🖼️" : ""}
+        <div class="q-stem-text"><b>${esc(x.text).replace(/\n/g, "<br>")}</b>${x.imageUrl ? " 🖼️" : ""}</div>
         ${renderOptionsBlockHtml(x)}
       </td>
       <td><span class="badge">${esc(x.type)}</span><br><small>${x.marks || 1} নম্বর</small></td>
@@ -1451,7 +1658,7 @@ function renderBank() {
         <span>${x.marks || 1} নম্বর • ${esc(x.difficulty || "Medium")}</span>
       </div>
       <div class="qc-body">
-        <div><b>${esc(x.text).replace(/\n/g, "<br>")}</b></div>
+        <div class="q-stem-text"><b>${esc(x.text).replace(/\n/g, "<br>")}</b></div>
         ${renderOptionsBlockHtml(x)}
       </div>
       <div class="qc-meta">${esc(clsName(x.classId))} › ${esc(subjName(x.subjectId))} › ${esc(chapName(x.chapterId))}</div>
@@ -1624,9 +1831,10 @@ function renderManualFilters() {
   if (!mCls) return;
   const curCls = mCls.value;
   mCls.innerHTML = `<option value="">সব শ্রেণি</option>` + S.classes.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
-  mCls.value = curCls;
+  mCls.value = S.classes.some(c => String(c.id) === String(curCls)) ? curCls : "";
 
-  const subs = S.subjects.filter(s => !curCls || !s.classId || String(s.classId) === String(curCls));
+  const activeCls = mCls.value;
+  const subs = S.subjects.filter(s => !activeCls || !s.classId || String(s.classId) === String(activeCls));
   const curSub = $("mSubject").value;
   $("mSubject").innerHTML = `<option value="">সব বিষয়</option>` + subs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
   $("mSubject").value = subs.some(s => String(s.id) === String(curSub)) ? curSub : "";
@@ -1634,7 +1842,7 @@ function renderManualFilters() {
   const activeSub = $("mSubject").value;
   const chaps = S.chapters.filter(c =>
     (!activeSub || String(c.subjectId) === String(activeSub)) &&
-    (!curCls || !c.classId || String(c.classId) === String(curCls))
+    (!activeCls || !c.classId || String(c.classId) === String(activeCls))
   );
   const curChap = $("mChapter").value;
   $("mChapter").innerHTML = `<option value="">সব অধ্যায়</option>` + chaps.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
@@ -1642,7 +1850,7 @@ function renderManualFilters() {
 
   const curBrd = $("mBoard").value;
   $("mBoard").innerHTML = `<option value="">সব বোর্ড</option>` + S.boards.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
-  $("mBoard").value = curBrd;
+  $("mBoard").value = S.boards.some(b => String(b.name) === String(curBrd)) ? curBrd : "";
 }
 
 function getManualFilteredQuestions() {
@@ -1663,9 +1871,9 @@ function getManualFilteredQuestions() {
       (!sub || String(q.subjectId) === String(sub)) &&
       (!chap || String(q.chapterId) === String(chap)) &&
       (!type || q.type === type) &&
-      (!brd || String(q.board).toLowerCase() === brd.toLowerCase()) &&
+      (!brd || normKey(q.board) === normKey(brd)) &&
       (!yr || String(q.year) === yr) &&
-      (!diff || q.difficulty === diff)
+      (!diff || normKey(q.difficulty) === normKey(diff))
     );
   });
 }
@@ -1689,7 +1897,7 @@ function renderManualCards() {
         <span class="muted">#${formatSerialNum(i + 1, "bn")}</span>
       </div>
       <div class="qc-body">
-        <b>${esc(q.text).replace(/\n/g, "<br>")}</b>
+        <div class="q-stem-text"><b>${esc(q.text).replace(/\n/g, "<br>")}</b></div>
         ${renderOptionsBlockHtml(q)}
       </div>
       <div class="qc-meta">${[clsName(q.classId), subjName(q.subjectId), chapName(q.chapterId), q.board, q.year].filter(x => x && x !== "—").map(esc).join(" • ")}</div>
@@ -1953,7 +2161,7 @@ if ($("generate")) {
       (!classId || !q.classId || String(q.classId) === String(classId)) &&
       (!subjectId || String(q.subjectId) === String(subjectId)) &&
       (!$("pSource")?.value || q.sourceType === $("pSource").value) &&
-      (!$("pBoard")?.value || String(q.board).toLowerCase() === $("pBoard").value.toLowerCase())
+      (!$("pBoard")?.value || normKey(q.board) === normKey($("pBoard").value))
     );
 
     const warnings = [];
@@ -2809,13 +3017,17 @@ if ($("applyGeneralFontBtn")) {
 }
 
 if ($("changePassBtn")) {
-  $("changePassBtn").onclick = () => {
+  $("changePassBtn").onclick = async () => {
     if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন পাসওয়ার্ড পরিবর্তন করতে পারেন।");
     const cur = $("curPassInput").value.trim();
     const next = $("newPassInput").value.trim();
     if (cur !== getAdminPass()) return msg("বর্তমান পাসওয়ার্ড সঠিক নয়।");
     if (next.length < 4) return msg("নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।");
     localStorage.setItem("qbp_admin_pass", next);
+    S.sheetAdminPass = next;
+    if (S.api) {
+      try { await api("setAdminPass", { password: next }, { showLoader: false, timeoutMs: 10000 }); } catch (_) {}
+    }
     $("curPassInput").value = "";
     $("newPassInput").value = "";
     msg("অ্যাডমিন পাসওয়ার্ড সফলভাবে আপডেট হয়েছে!");
@@ -2917,6 +3129,7 @@ if ($("year")) $("year").textContent = new Date().getFullYear();
 if ($("apiUrl")) $("apiUrl").value = S.api;
 applyGeneralFont(S.generalFont, S.generalFontSize);
 loadLocalExtras();
+hydrateQuestionsAndAcademicAuto();
 syncModeInputs();
 renderAll();
 if (S.api) refresh(); else conn(false, "সংযুক্ত নয়");
