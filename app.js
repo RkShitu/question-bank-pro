@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const DEFAULT_API_URL = "[https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec](https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec)";
+const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec";
 
 function getAdminPass() {
   return localStorage.getItem("qbp_admin_pass") || "admin123";
@@ -50,6 +50,7 @@ function getOptLabel(idx, style) {
 }
 
 function isPolyQuestion(q) {
+  if (q?.isPoly) return true;
   const txt = String(q?.text || "");
   return /\bi\.\s/i.test(txt) && /\bii\.\s/i.test(txt);
 }
@@ -100,7 +101,7 @@ function loadLocalExtras() {
     const logs = JSON.parse(localStorage.getItem("qbp_admin_login_logs") || "[]");
     if (Array.isArray(p) && p.length) S.pendingQuestions = p;
     if (Array.isArray(l) && l.length) S.leaderboard = l;
-    if (Array.isArray(logs) && logs.length) S.adminLoginLogs = logs;
+    if (Array.isArray(logs) && logs.length && !S.adminLoginLogs.length) S.adminLoginLogs = logs;
   } catch (_) {}
 }
 
@@ -309,7 +310,7 @@ async function refresh() {
     renderAll();
     conn(true, "Google Sheets সংযুক্ত");
     if ($("sideCounts")) $("sideCounts").textContent = `${S.questions.length} প্রশ্ন • ${S.classes.length} শ্রেণি`;
-    if ($("connectMsg")) $("connectMsg").textContent = `সফলভাবে সংযুক্ত (v${r.version || "3.4"})। মোট ${S.questions.length}টি প্রশ্ন লোড হয়েছে।`;
+    if ($("connectMsg")) $("connectMsg").textContent = `সফলভাবে সংযুক্ত (v${r.version || "4.2"})। মোট ${S.questions.length}টি প্রশ্ন লোড হয়েছে।`;
     return true;
   } catch (e) {
     conn(false, "সংযোগ ব্যর্থ");
@@ -729,7 +730,7 @@ if ($("retakeMockBtn")) {
   };
 }
 
-/* SEPARATE BULK EXCEL TEMPLATES & NON-BLOCKING BACKGROUND UPLOAD */
+/* SEPARATE BULK EXCEL TEMPLATES & FAST NON-BLOCKING BACKGROUND UPLOAD */
 const TEMPLATES = {
   MCQ: [
     { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Faraday's Law", Question: "১ ফ্যারাডে সমান কত কুলম্ব?", "Option A": "96500 C", "Option B": "9650 C", "Option C": "965 C", "Option D": "9.65 C", "Correct Answer": "A", Explanation: "1 mole electron = 96500 C", Marks: 1, Difficulty: "Easy", Board: "Dhaka", Year: 2024, Source: "Board Questions", Language: "Bangla", Tags: "faraday" },
@@ -752,8 +753,8 @@ const TEMPLATES = {
     { Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "Describe the mechanism of nitration reaction of benzene.", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "English", Tags: "organic, english-version" }
   ],
   "Image-based Question": [
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "[https://drive.google.com/uc?export=view&id=EXAMPLE](https://drive.google.com/uc?export=view&id=EXAMPLE)", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram" },
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "Write the reaction of the electrolytic cell shown above.", "Image URL": "[https://drive.google.com/uc?export=view&id=EXAMPLE](https://drive.google.com/uc?export=view&id=EXAMPLE)", "Image Caption": "Fig: Electrolytic cell", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "English", Tags: "diagram, english-version" }
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram" },
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "Write the reaction of the electrolytic cell shown above.", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "Fig: Electrolytic cell", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "English", Tags: "diagram, english-version" }
   ]
 };
 
@@ -806,6 +807,7 @@ if ($("typedExcelInput")) {
 
           const base = {
             type: "MCQ",
+            isPoly: Boolean(isPolyBulk || s1 || s2 || s3),
             class: String(r.Class || r.class || "").trim(),
             subject: String(r.Subject || r.subject || "").trim(),
             chapter: String(r.Chapter || r.chapter || "").trim(),
@@ -826,9 +828,11 @@ if ($("typedExcelInput")) {
           if (!isPolyBulk) base.type = String(r.Type || r.type || qType).trim();
 
           if (base.type === "MCQ" || r["Option A"] || r.Option_A) {
-            const ans = String(r["Correct Answer"] || r.Correct_Answer || r.answer || "").trim().toUpperCase();
+            const ans = String(r["Correct Answer"] || r["Right Answer"] || r.Correct_Answer || r.answer || "").trim().toUpperCase();
+            const mapAns = ans === "ক" ? "A" : ans === "খ" ? "B" : ans === "গ" ? "C" : ans === "ঘ" ? "D" : ans;
+            base.rightAnswer = mapAns || "A";
             base.options = ["A", "B", "C", "D"]
-              .map(ltr => ({ text: String(r["Option " + ltr] || r["Option_" + ltr] || "").trim(), correct: ans === ltr }))
+              .map(ltr => ({ text: String(r["Option " + ltr] || r["Option_" + ltr] || "").trim(), correct: mapAns === ltr }))
               .filter(o => o.text);
           }
           if (base.type === "CQ" || r["Sub Question A"] || r.Sub_A) {
@@ -855,8 +859,8 @@ function renderBulkPreview() {
   const { rows, type, isPolyBulk, fileName } = S.pendingBulk;
   $("bulkPreviewArea").classList.remove("hidden");
   $("bulkSummaryReport").classList.add("hidden");
-  $("bpTitle").textContent = `প্রিভিউ: ${fileName} (${isPolyBulk ? "বহুপদী → MCQ" : type})`;
-  $("bpSubtitle").textContent = `মোট ${rows.length}টি সারি পাওয়া গেছে। ব্যাকগ্রাউন্ডে আপলোড শুরু করতে পারেন।`;
+  $("bpTitle").textContent = `প্রিভিউ: ${fileName} (${isPolyBulk ? "বহুপদী → Poly_MCQ" : type})`;
+  $("bpSubtitle").textContent = `মোট ${rows.length}টি সারি পাওয়া গেছে। দ্রুত ব্যাকগ্রাউন্ডে আপলোড শুরু করতে পারেন।`;
   $("bpHead").innerHTML = `<tr><th>#</th><th>Class</th><th>Subject</th><th>Chapter</th><th>Question</th><th>Marks</th><th>Difficulty</th></tr>`;
   $("bpBody").innerHTML = rows.slice(0, 50).map((r, i) => `<tr>
     <td>${i + 1}</td><td>${esc(r.class)}</td><td>${esc(r.subject)}</td><td>${esc(r.chapter)}</td>
@@ -869,7 +873,9 @@ if ($("cancelBulkBtn")) $("cancelBulkBtn").onclick = () => $("bulkPreviewArea").
 function buildAdaptiveBatches(rows, baseMeta) {
   const batches = [];
   let current = [];
-  const MAX_ENCODED_LEN = 1650;
+  const MAX_BATCH_SIZE = 25;
+  const MAX_ENCODED_LEN = 3800;
+
   for (let i = 0; i < rows.length; i++) {
     const candidate = [...current, rows[i]];
     const testPayload = encodeURIComponent(JSON.stringify({
@@ -877,7 +883,7 @@ function buildAdaptiveBatches(rows, baseMeta) {
       rows: candidate,
       meta: { ...baseMeta, offset: i, isLastBatch: false }
     }));
-    if (current.length > 0 && testPayload.length > MAX_ENCODED_LEN) {
+    if (current.length > 0 && (current.length >= MAX_BATCH_SIZE || testPayload.length > MAX_ENCODED_LEN)) {
       batches.push(current);
       current = [rows[i]];
     } else {
@@ -888,14 +894,14 @@ function buildAdaptiveBatches(rows, baseMeta) {
   return batches;
 }
 
-async function sendBulkBatchWithRetry(batchRows, meta, maxRetries = 3) {
+async function sendBulkBatchWithRetry(batchRows, meta, maxRetries = 2) {
   let lastErr = null;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      return await api("bulkImport", { rows: batchRows, meta }, { showLoader: false, timeoutMs: 45000 });
+      return await api("bulkImport", { rows: batchRows, meta }, { showLoader: false, timeoutMs: 45000, forcePost: true });
     } catch (err) {
       lastErr = err;
-      if (attempt < maxRetries) await new Promise(r => setTimeout(r, 700 * attempt));
+      if (attempt < maxRetries) await new Promise(r => setTimeout(r, 300 * attempt));
     }
   }
   throw lastErr;
@@ -916,7 +922,7 @@ if ($("confirmBulkBtn")) {
     const allErrors = [];
     const batches = buildAdaptiveBatches(rows, { fileName, defaultType: type, totalRows: rows.length });
 
-    setBgDock(true, `☁️ আপলোড চলছে: ${fileName}`, 2, `০ / ${rows.length} প্রশ্ন প্রসেস হচ্ছে`);
+    setBgDock(true, `☁️ দ্রুত আপলোড চলছে: ${fileName}`, 2, `০ / ${rows.length} প্রশ্ন প্রসেস হচ্ছে`);
 
     try {
       for (let bIdx = 0; bIdx < batches.length; bIdx++) {
@@ -926,7 +932,7 @@ if ($("confirmBulkBtn")) {
         processedCount += batch.length;
 
         const pct = Math.min(99, Math.round((processedCount / rows.length) * 100));
-        setBgDock(true, `☁️ আপলোড চলছে (${pct}%)`, pct, `${processedCount} / ${rows.length} প্রশ্ন ডাটাবেসে যাচ্ছে...`);
+        setBgDock(true, `☁️ দ্রুত আপলোড চলছে (${pct}%)`, pct, `${processedCount} / ${rows.length} প্রশ্ন শিট ট্যাবে যাচ্ছে...`);
 
         const meta = { fileName, defaultType: type, offset, totalRows: rows.length, prevImported: imported, prevFailed: failed, prevDuplicates: duplicates, isLastBatch };
         try {
@@ -988,15 +994,16 @@ document.querySelectorAll("[data-open-entry]").forEach(btn => {
 function openQ(item = null, defaultType = "MCQ") {
   if (!S.isAdmin) return msg("শুধুমাত্র অ্যাডমিন প্রশ্ন যুক্ত বা এডিট করতে পারেন।");
   const x = item || {};
-  const isPolyMode = defaultType === "MCQ_POLY";
-  const qType = isPolyMode ? "MCQ" : (x.type || defaultType);
+  const isPolyMode = defaultType === "MCQ_POLY" || Boolean(x.isPoly);
+  const qType = defaultType === "MCQ_POLY" ? "MCQ" : (x.type || defaultType);
   const subQs = Array.isArray(x.subQuestions) ? x.subQuestions : [];
   const getSub = idx => subQs[idx]?.text || "";
 
   $("modalTitle").textContent = item
     ? "প্রশ্ন সম্পাদনা করুন (Edit Question)"
-    : (isPolyMode ? "নতুন বহুপদী সমাপ্তিসূচক MCQ (i, ii, iii) যুক্ত করুন" : `নতুন ${qType} যুক্ত করুন`);
+    : (defaultType === "MCQ_POLY" ? "নতুন বহুপদী সমাপ্তিসূচক MCQ (i, ii, iii) যুক্ত করুন" : `নতুন ${qType} যুক্ত করুন`);
   $("questionForm").dataset.id = x.id || "";
+  $("questionForm").dataset.isPoly = isPolyMode ? "1" : "0";
 
   const defaultPolyOpts = [
     { text: "i ও ii", correct: true },
@@ -1004,7 +1011,7 @@ function openQ(item = null, defaultType = "MCQ") {
     { text: "ii ও iii", correct: false },
     { text: "i, ii ও iii", correct: false }
   ];
-  const initialOpts = x.options && x.options.length ? x.options : (isPolyMode ? defaultPolyOpts : []);
+  const initialOpts = x.options && x.options.length ? x.options : (defaultType === "MCQ_POLY" ? defaultPolyOpts : []);
 
   $("questionFields").innerHTML = `
     <div class="qformgrid">
@@ -1086,7 +1093,7 @@ function openQ(item = null, defaultType = "MCQ") {
           <input id="poly_i" placeholder="i. প্রথম বিবৃতি...">
           <input id="poly_ii" placeholder="ii. দ্বিতীয় বিবৃতি...">
           <input id="poly_iii" placeholder="iii. তৃতীয় বিবৃতি...">
-          <input id="poly_footer" value="${isPolyMode ? "নিচের কোনটি সঠিক?" : ""}" placeholder="যেমন: নিচের কোনটি সঠিক?">
+          <input id="poly_footer" value="${defaultType === "MCQ_POLY" ? "নিচের কোনটি সঠিক?" : ""}" placeholder="যেমন: নিচের কোনটি সঠিক?">
         </div>
       </div>
 
@@ -1254,12 +1261,15 @@ if ($("questionForm")) {
       const p2 = $("poly_ii")?.value.trim();
       const p3 = $("poly_iii")?.value.trim();
       const pf = $("poly_footer")?.value.trim();
-      if (raw.type === "MCQ" && (p1 || p2 || p3)) {
+      const hasPolyInputs = Boolean(p1 || p2 || p3);
+      if (raw.type === "MCQ" && hasPolyInputs) {
         finalQuestionText += "\n" + [p1 ? `i. ${p1}` : "", p2 ? `ii. ${p2}` : "", p3 ? `iii. ${p3}` : "", pf].filter(Boolean).join("\n");
       }
 
+      const isPoly = Boolean(f.dataset.isPoly === "1" || hasPolyInputs || isPolyTextFrontend(finalQuestionText));
+
       const payload = {
-        type: raw.type, classId: raw.classId, subjectId: raw.subjectId, chapterId: raw.chapterId, topicId: raw.topicId,
+        type: raw.type, isPoly, classId: raw.classId, subjectId: raw.subjectId, chapterId: raw.chapterId, topicId: raw.topicId,
         marks: Number(raw.marks) || 1, difficulty: raw.difficulty, sourceType: raw.sourceType, board: raw.board,
         year: raw.year, language: raw.language, tags: raw.tags, text: finalQuestionText, explanation: raw.explanation || "",
         options, subQuestions, imageCaption: raw.imageCaption || "", imageAlign: raw.imageAlign, imageWidth: raw.imageWidth, active: true
@@ -1280,6 +1290,11 @@ if ($("questionForm")) {
       msg(err.message);
     }
   };
+}
+
+function isPolyTextFrontend(txt) {
+  const s = String(txt || "");
+  return /\bi\.\s/i.test(s) && /\bii\.\s/i.test(s);
 }
 
 /* SMART CASCADING FILTERS, QUESTION BANK & PUBLIC PERMISSIONS */
@@ -2114,7 +2129,7 @@ function applyPaperDisplayState() {
   }
 
   const optLettersBn = ["ক", "খ", "গ", "ঘ"];
-  const colsPerRow = 5; // প্রতি সারিতে ৫টি কলাম: ১। ক | ২। খ | ৩। গ | ৪। ঘ | ৫। ক
+  const colsPerRow = 5;
   let tableRowsHtml = "";
 
   for (let i = 0; i < mcqs.length; i += colsPerRow) {
@@ -2259,7 +2274,6 @@ window.confirmReplaceCandidate = candId => {
 };
 
 if ($("closeReplaceModal")) $("closeReplaceModal").onclick = () => $("replaceModal").classList.add("hidden");
-
 
 /* CHEMISTRY-AWARE TRANSLATION WITH MULTI-SERVER FALLBACK & LATEX PROTECTION */
 const CHEM_GLOSSARY_BN_TO_EN = [
@@ -2438,7 +2452,7 @@ if ($("downloadDocxBtn")) {
     const wordHtml = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office"
             xmlns:w="urn:schemas-microsoft-com:office:word"
-            xmlns="[http://www.w3.org/TR/REC-html40](http://www.w3.org/TR/REC-html40)">
+            xmlns="http://www.w3.org/TR/REC-html40">
       <head>
         <meta charset="utf-8">
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
@@ -2821,7 +2835,7 @@ if ($("saveUrl")) $("saveUrl").onclick = () => { S.api = $("apiUrl").value.trim(
 if ($("testUrl")) $("testUrl").onclick = async () => { S.api = $("apiUrl").value.trim(); localStorage.setItem("qbp_api", S.api); await refresh(); };
 if ($("migrateDbBtn")) {
   $("migrateDbBtn").onclick = async () => {
-    if (!confirm("বিদ্যমান ডেটা অক্ষুণ্ণ রেখে ডাটাবেস v3.0-তে আপগ্রেড করতে চান?")) return;
+    if (!confirm("বিদ্যমান ডেটা অক্ষুণ্ণ রেখে ডাটাবেস v4.2-তে আপগ্রেড করতে চান?")) return;
     const res = await api("migrateDatabase");
     msg(res.message);
     await refresh();
@@ -3000,3 +3014,6 @@ if ($("translateAllBtn")) {
     }
   };
 }
+```[cite: 1, 2, 3, 4]
+
+এবার কোডটি `app.js`-এ বসিয়ে টেস্ট করে দেখুন—কোনো অংশে সমস্যা বা কোনো ফিচারে পরিবর্তন প্রয়োজন হলে জানাবেন।
