@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec";
+const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbwGe_fZ-Oc8w-HwzaYDcvJK_vvveYRIY7wqQLD1khGBkvnKRIP41vi8LADoJINnmBYxQA/exec";
 
 function getAdminPass() {
   return localStorage.getItem("qbp_admin_pass") || "admin123";
