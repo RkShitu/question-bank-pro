@@ -109,9 +109,9 @@ function setBgDock(visible, title = "", pct = 0, subText = "") {
   const dock = $("bgTaskDock");
   if (!dock) return;
   dock.classList.toggle("hidden", !visible);
-  if (title) $("bgTaskTitle").textContent = title;
-  $("bgTaskFill").style.width = `${Math.max(0, Math.min(100, pct))}%`;
-  if (subText) $("bgTaskText").textContent = subText;
+  if (title && $("bgTaskTitle")) $("bgTaskTitle").textContent = title;
+  if ($("bgTaskFill")) $("bgTaskFill").style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  if (subText && $("bgTaskText")) $("bgTaskText").textContent = subText;
 }
 if ($("closeBgDockBtn")) $("closeBgDockBtn").onclick = () => $("bgTaskDock").classList.add("hidden");
 
@@ -258,14 +258,17 @@ function openAdminLoginModal() {
     msg("অ্যাডমিন লগআউট সম্পন্ন হয়েছে। পাবলিক ভিউ সক্রিয়।");
     return;
   }
-  $("adminPassInput").value = "";
-  $("adminLoginModal").classList.remove("hidden");
-  $("adminPassInput").focus();
+  if ($("adminPassInput")) $("adminPassInput").value = "";
+  if ($("adminLoginModal")) {
+    $("adminLoginModal").classList.remove("hidden");
+    $("adminPassInput")?.focus();
+  }
 }
 
 if ($("sidebarAdminBtn")) $("sidebarAdminBtn").onclick = openAdminLoginModal;
 if ($("topAdminToggleBtn")) $("topAdminToggleBtn").onclick = openAdminLoginModal;
-if ($("closeAdminLogin")) $("closeAdminLogin").onclick = $("cancelAdminLogin").onclick = () => $("adminLoginModal").classList.add("hidden");
+if ($("closeAdminLogin")) $("closeAdminLogin").onclick = () => $("adminLoginModal").classList.add("hidden");
+if ($("cancelAdminLogin")) $("cancelAdminLogin").onclick = () => $("adminLoginModal").classList.add("hidden");
 
 if ($("adminLoginForm")) {
   $("adminLoginForm").onsubmit = async e => {
@@ -305,7 +308,9 @@ async function refresh() {
   }
   try {
     const r = await api("bootstrap", {}, { showLoader: S.questions.length === 0 });
-    Object.assign(S, r.data);
+    if (r.data && typeof r.data === "object") {
+      Object.assign(S, r.data);
+    }
     loadLocalExtras();
     renderAll();
     conn(true, "Google Sheets সংযুক্ত");
@@ -428,18 +433,20 @@ function renderDrilldown() {
   const crumb = $("drillBreadcrumb");
   const box = $("drillContent");
   if (!crumb || !box) return;
-  let crumbsHtml = `<button class="chip-btn ${!classId ? "active" : ""}" onclick="resetDrill()">সব শ্রেণি</button>`;
-  if (classId) crumbsHtml += `<span>›</span><button class="chip-btn ${!subjectId ? "active" : ""}" onclick="setDrillClass('${classId}')">${esc(clsName(classId))}</button>`;
-  if (subjectId) crumbsHtml += `<span>›</span><button class="chip-btn ${!chapterId ? "active" : ""}" onclick="setDrillSubject('${subjectId}')">${esc(subjName(subjectId))}</button>`;
-  if (chapterId) crumbsHtml += `<span>›</span><button class="chip-btn ${!type ? "active" : ""}" onclick="setDrillChapter('${chapterId}')">${esc(chapName(chapterId))}</button>`;
-  if (type) crumbsHtml += `<span>›</span><button class="chip-btn active">${esc(type)}</button>`;
+  let crumbsHtml = `<button type="button" class="chip-btn ${!classId ? "active" : ""}" onclick="resetDrill()">সব শ্রেণি</button>`;
+  if (classId) crumbsHtml += `<span>›</span><button type="button" class="chip-btn ${!subjectId ? "active" : ""}" onclick="setDrillClass('${classId}')">${esc(clsName(classId))}</button>`;
+  if (subjectId) crumbsHtml += `<span>›</span><button type="button" class="chip-btn ${!chapterId ? "active" : ""}" onclick="setDrillSubject('${subjectId}')">${esc(subjName(subjectId))}</button>`;
+  if (chapterId) crumbsHtml += `<span>›</span><button type="button" class="chip-btn ${!type ? "active" : ""}" onclick="setDrillChapter('${chapterId}')">${esc(chapName(chapterId))}</button>`;
+  if (type) crumbsHtml += `<span>›</span><button type="button" class="chip-btn active">${esc(type)}</button>`;
   crumb.innerHTML = crumbsHtml;
 
   if (!classId) {
     if (!S.classes.length) {
+      box.style.display = "grid";
       box.innerHTML = `<div class="empty">কোনো শ্রেণি তৈরি করা নেই।</div>`;
       return;
     }
+    box.style.display = "grid";
     box.innerHTML = S.classes.map(c => {
       const qCount = S.questions.filter(q => String(q.classId) === String(c.id)).length;
       const subCount = S.subjects.filter(s => String(s.classId) === String(c.id) || !s.classId).length;
@@ -455,6 +462,7 @@ function renderDrilldown() {
     }).join("");
   } else if (!subjectId) {
     const subs = S.subjects.filter(s => !s.classId || String(s.classId) === String(classId));
+    box.style.display = "grid";
     box.innerHTML = subs.length
       ? subs.map(s => {
           const cnt = S.questions.filter(q => String(q.classId) === String(classId) && String(q.subjectId) === String(s.id)).length;
@@ -466,6 +474,7 @@ function renderDrilldown() {
       : `<div class="empty">এই শ্রেণিতে কোনো বিষয় পাওয়া যায়নি।</div>`;
   } else if (!chapterId) {
     const chaps = S.chapters.filter(ch => String(ch.subjectId) === String(subjectId) && (!ch.classId || String(ch.classId) === String(classId)));
+    box.style.display = "grid";
     box.innerHTML = chaps.length
       ? chaps.map(ch => {
           const cnt = S.questions.filter(q => String(q.chapterId) === String(ch.id)).length;
@@ -476,6 +485,7 @@ function renderDrilldown() {
         }).join("")
       : `<div class="empty">এই বিষয়ে কোনো অধ্যায় পাওয়া যায়নি।</div>`;
   } else if (!type) {
+    box.style.display = "grid";
     box.innerHTML = TYPES.map(t => {
       const cnt = S.questions.filter(q => String(q.chapterId) === String(chapterId) && q.type === t).length;
       return `<div class="drill-card" onclick="setDrillType('${t}')">
@@ -490,15 +500,13 @@ function renderDrilldown() {
       ? qs.map((q, idx) => `<div class="recent-item" style="margin-bottom:8px">
           <div><b>${idx + 1}. ${esc(q.text)}</b><small>নম্বর: ${q.marks || 1} • মান: ${esc(q.difficulty || "Medium")} • বোর্ড: ${esc(q.board || "—")}</small></div>
           <div class="rowgap">
-            <button class="actionbtn" onclick="openViewQ('${q.id}')">দেখুন</button>
-            <button class="actionbtn" onclick="addSingleToPaper('${q.id}')">+ প্রশ্নপত্র</button>
-            ${S.isAdmin ? `<button class="actionbtn" onclick="editQ('${q.id}')">এডিট</button>` : ""}
+            <button type="button" class="actionbtn" onclick="openViewQ('${q.id}')">দেখুন</button>
+            <button type="button" class="actionbtn" onclick="addSingleToPaper('${q.id}')">+ প্রশ্নপত্র</button>
+            ${S.isAdmin ? `<button type="button" class="actionbtn" onclick="editQ('${q.id}')">এডিট</button>` : ""}
           </div>
         </div>`).join("")
       : `<div class="empty">এই ক্যাটাগরিতে কোনো প্রশ্ন নেই।</div>`;
-    return;
   }
-  box.style.display = "grid";
 }
 
 window.resetDrill = () => { S.drill = { classId: null, subjectId: null, chapterId: null, type: null }; renderDrilldown(); };
@@ -1208,7 +1216,8 @@ function openQ(item = null, defaultType = "MCQ") {
   });
 }
 
-if ($("closeModal")) $("closeModal").onclick = $("cancelModal").onclick = () => $("modal").classList.add("hidden");
+if ($("closeModal")) $("closeModal").onclick = () => $("modal").classList.add("hidden");
+if ($("cancelModal")) $("cancelModal").onclick = () => $("modal").classList.add("hidden");
 
 async function fileData(file) {
   return new Promise((resolve, reject) => {
@@ -1318,13 +1327,17 @@ function renderFilters() {
   $("fChapter").innerHTML = `<option value="">সব অধ্যায় (Chapter)</option>` + availChapters.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
   $("fChapter").value = availChapters.some(c => String(c.id) === String(curChap)) ? curChap : "";
 
-  const curBulkChap = $("bulkMoveChapter").value;
-  $("bulkMoveChapter").innerHTML = `<option value="">অধ্যায় পরিবর্তন করুন...</option>` + S.chapters.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
-  $("bulkMoveChapter").value = curBulkChap;
+  if ($("bulkMoveChapter")) {
+    const curBulkChap = $("bulkMoveChapter").value;
+    $("bulkMoveChapter").innerHTML = `<option value="">অধ্যায় পরিবর্তন করুন...</option>` + S.chapters.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
+    $("bulkMoveChapter").value = curBulkChap;
+  }
 
-  const bCur = $("fBoard").value;
-  $("fBoard").innerHTML = `<option value="">সব বোর্ড</option>` + S.boards.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
-  $("fBoard").value = bCur;
+  if ($("fBoard")) {
+    const bCur = $("fBoard").value;
+    $("fBoard").innerHTML = `<option value="">সব বোর্ড</option>` + S.boards.map(b => `<option value="${esc(b.name)}">${esc(b.name)}</option>`).join("");
+    $("fBoard").value = bCur;
+  }
 }
 
 function filteredQuestions() {
@@ -1363,22 +1376,22 @@ if ($("fClass")) {
   $("fClass").addEventListener("change", () => { renderFilters(); renderBank(); });
   $("fSubject").addEventListener("change", () => { renderFilters(); renderBank(); });
   ["search", "fChapter", "fType", "fSource", "fBoard", "fYear", "fDifficulty", "fLanguage", "fFavOnly", "fSort"].forEach(id => {
-    $(id).addEventListener(id === "search" || id === "fYear" ? "input" : "change", renderBank);
+    if ($(id)) $(id).addEventListener(id === "search" || id === "fYear" ? "input" : "change", renderBank);
   });
 }
 
 if ($("resetFiltersBtn")) {
   $("resetFiltersBtn").onclick = () => {
-    ["search", "fClass", "fSubject", "fChapter", "fType", "fSource", "fBoard", "fYear", "fDifficulty", "fLanguage"].forEach(id => ($(id).value = ""));
-    $("fSort").value = "newest";
-    $("fFavOnly").checked = false;
+    ["search", "fClass", "fSubject", "fChapter", "fType", "fSource", "fBoard", "fYear", "fDifficulty", "fLanguage"].forEach(id => { if ($(id)) $(id).value = ""; });
+    if ($("fSort")) $("fSort").value = "newest";
+    if ($("fFavOnly")) $("fFavOnly").checked = false;
     renderFilters();
     renderBank();
   };
 }
 
-if ($("viewTableBtn")) $("viewTableBtn").onclick = () => { S.viewMode = "table"; $("viewTableBtn").classList.add("active"); $("viewCardBtn").classList.remove("active"); renderBank(); };
-if ($("viewCardBtn")) $("viewCardBtn").onclick = () => { S.viewMode = "card"; $("viewCardBtn").classList.add("active"); $("viewTableBtn").classList.remove("active"); renderBank(); };
+if ($("viewTableBtn")) $("viewTableBtn").onclick = () => { S.viewMode = "table"; $("viewTableBtn").classList.add("active"); $("viewCardBtn")?.classList.remove("active"); renderBank(); };
+if ($("viewCardBtn")) $("viewCardBtn").onclick = () => { S.viewMode = "card"; $("viewCardBtn").classList.add("active"); $("viewTableBtn")?.classList.remove("active"); renderBank(); };
 
 function renderOptionsBlockHtml(q) {
   if (!Array.isArray(q.options) || !q.options.length) return "";
@@ -1392,18 +1405,18 @@ function renderOptionsBlockHtml(q) {
 }
 
 function renderActionButtonsHtml(x) {
-  const viewBtn = `<button class="actionbtn" onclick="openViewQ('${x.id}')" title="View">👁️ ভিউ</button>`;
-  const addPaperBtn = `<button class="actionbtn secondary" onclick="addSingleToPaper('${x.id}')" title="Add to Paper">+ প্রশ্নপত্র</button>`;
+  const viewBtn = `<button type="button" class="actionbtn" onclick="openViewQ('${x.id}')" title="View">👁️ ভিউ</button>`;
+  const addPaperBtn = `<button type="button" class="actionbtn secondary" onclick="addSingleToPaper('${x.id}')" title="Add to Paper">+ প্রশ্নপত্র</button>`;
   if (!S.isAdmin) {
     return `${viewBtn} ${addPaperBtn}`;
   }
   return `
     ${viewBtn}
     ${addPaperBtn}
-    <button class="actionbtn ${x.favourite ? "fav-on" : ""}" onclick="toggleFav('${x.id}')" title="Favourite">★</button>
-    <button class="actionbtn" onclick="editQ('${x.id}')" title="Edit">✏️</button>
-    <button class="actionbtn" onclick="dupQ('${x.id}')" title="Duplicate">📋</button>
-    <button class="actionbtn" onclick="delQ('${x.id}')" title="Delete">🗑️</button>
+    <button type="button" class="actionbtn ${x.favourite ? "fav-on" : ""}" onclick="toggleFav('${x.id}')" title="Favourite">★</button>
+    <button type="button" class="actionbtn" onclick="editQ('${x.id}')" title="Edit">✏️</button>
+    <button type="button" class="actionbtn" onclick="dupQ('${x.id}')" title="Duplicate">📋</button>
+    <button type="button" class="actionbtn" onclick="delQ('${x.id}')" title="Delete">🗑️</button>
   `;
 }
 
@@ -1727,13 +1740,15 @@ if ($("mClass")) {
   $("mClass").addEventListener("change", () => { renderManualFilters(); renderManualCards(); });
   $("mSubject").addEventListener("change", () => { renderManualFilters(); renderManualCards(); });
   ["mSearch", "mChapter", "mType", "mBoard", "mYear", "mDifficulty"].forEach(id => {
-    $(id).addEventListener(id === "mSearch" || id === "mYear" ? "input" : "change", renderManualCards);
+    if ($(id)) $(id).addEventListener(id === "mSearch" || id === "mYear" ? "input" : "change", renderManualCards);
   });
-  $("resetManualFiltersBtn").onclick = () => {
-    ["mSearch", "mClass", "mSubject", "mChapter", "mType", "mBoard", "mYear", "mDifficulty"].forEach(id => ($(id).value = ""));
-    renderManualFilters();
-    renderManualCards();
-  };
+  if ($("resetManualFiltersBtn")) {
+    $("resetManualFiltersBtn").onclick = () => {
+      ["mSearch", "mClass", "mSubject", "mChapter", "mType", "mBoard", "mYear", "mDifficulty"].forEach(id => { if ($(id)) $(id).value = ""; });
+      renderManualFilters();
+      renderManualCards();
+    };
+  }
 }
 
 document.querySelectorAll("[data-toggle-wiz]").forEach(h => {
@@ -2717,8 +2732,8 @@ function renderSetup() {
       : tab === "topics" ? [x.name, chapName(x.chapterId)]
       : [x.name, x.code];
     return `<tr>${vals.map(v => `<td>${esc(v || "—")}</td>`).join("")}
-      <td><button class="actionbtn" onclick="openAcademic('${tab}','${x.id}')">এডিট</button>
-      <button class="actionbtn" onclick="delAcademic('${tab}','${x.id}')">ডিলিট</button></td></tr>`;
+      <td><button type="button" class="actionbtn" onclick="openAcademic('${tab}','${x.id}')">এডিট</button>
+      <button type="button" class="actionbtn" onclick="delAcademic('${tab}','${x.id}')">ডিলিট</button></td></tr>`;
   }).join("");
   if ($("setupEmpty")) $("setupEmpty").classList.toggle("hidden", list.length > 0);
 }
@@ -2758,7 +2773,8 @@ window.openAcademic = (tab, id = null) => {
 };
 
 if ($("addAcademic")) $("addAcademic").onclick = () => window.openAcademic(S.tab);
-if ($("closeAcademic")) $("closeAcademic").onclick = $("cancelAcademic").onclick = () => $("academicModal").classList.add("hidden");
+if ($("closeAcademic")) $("closeAcademic").onclick = () => $("academicModal").classList.add("hidden");
+if ($("cancelAcademic")) $("cancelAcademic").onclick = () => $("academicModal").classList.add("hidden");
 
 if ($("academicForm")) {
   $("academicForm").onsubmit = async e => {
@@ -2920,6 +2936,7 @@ document.querySelectorAll(".config-pop-btn").forEach(btn => {
   btn.onclick = () => {
     const targetId = btn.dataset.pop;
     const targetEl = $(targetId);
+    if (!targetEl) return;
     const willOpen = targetEl.classList.contains("hidden");
     document.querySelectorAll(".config-popover").forEach(p => p.classList.add("hidden"));
     document.querySelectorAll(".config-pop-btn").forEach(b => b.classList.remove("active"));
@@ -2940,14 +2957,15 @@ document.querySelectorAll(".close-pop-btn").forEach(btn => {
 if ($("fitScreenToggleBtn")) {
   $("fitScreenToggleBtn").onclick = () => {
     const vp = $("previewFitViewport");
+    if (!vp) return;
     const isFit = vp.classList.toggle("fit-screen-mode");
     $("fitScreenToggleBtn").classList.toggle("active", isFit);
   };
 }
 
 function convertDigits(str, toEn = true) {
-  const bn = ["০","১","২","৩","৪","৫","৬","৭","৮","৯"];
-  const en = ["0","1","2","3","4","5","6","7","8","9"];
+  const bn = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+  const en = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
   let s = String(str || "");
   for (let i = 0; i < 10; i++) {
     s = toEn ? s.split(bn[i]).join(en[i]) : s.split(en[i]).join(bn[i]);
@@ -3014,6 +3032,3 @@ if ($("translateAllBtn")) {
     }
   };
 }
-```[cite: 1, 2, 3, 4]
-
-এবার কোডটি `app.js`-এ বসিয়ে টেস্ট করে দেখুন—কোনো অংশে সমস্যা বা কোনো ফিচারে পরিবর্তন প্রয়োজন হলে জানাবেন।
