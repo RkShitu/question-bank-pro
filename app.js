@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec";
+const DEFAULT_API_URL = "[https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec](https://script.google.com/macros/s/AKfycbzxBusp7LFlJZCDE_Ohb7Qgf2ADPyvEZ0Sids8PdEx3i4G4sqRSYy8EAHso9Exswt2htA/exec)";
 
 function getAdminPass() {
   return localStorage.getItem("qbp_admin_pass") || "admin123";
@@ -752,8 +752,8 @@ const TEMPLATES = {
     { Class: "Class 12", Subject: "Chemistry", Chapter: "Organic Chemistry", Topic: "Benzene", Question: "Describe the mechanism of nitration reaction of benzene.", Marks: 5, Difficulty: "Hard", Board: "Sylhet", Year: 2022, Source: "College Questions", Language: "English", Tags: "organic, english-version" }
   ],
   "Image-based Question": [
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram" },
-    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "Write the reaction of the electrolytic cell shown above.", "Image URL": "https://drive.google.com/uc?export=view&id=EXAMPLE", "Image Caption": "Fig: Electrolytic cell", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "English", Tags: "diagram, english-version" }
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "উপরের চিত্রের তড়িৎ বিশ্লেষ্য কোষটির বিক্রিয়া লেখ।", "Image URL": "[https://drive.google.com/uc?export=view&id=EXAMPLE](https://drive.google.com/uc?export=view&id=EXAMPLE)", "Image Caption": "চিত্র: তড়িৎ বিশ্লেষ্য কোষ", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "Bangla", Tags: "diagram" },
+    { Class: "Class 11", Subject: "Chemistry", Chapter: "Electrochemistry", Topic: "Electrolysis", Question: "Write the reaction of the electrolytic cell shown above.", "Image URL": "[https://drive.google.com/uc?export=view&id=EXAMPLE](https://drive.google.com/uc?export=view&id=EXAMPLE)", "Image Caption": "Fig: Electrolytic cell", Marks: 5, Difficulty: "Medium", Board: "Dhaka", Year: 2024, Source: "Own Questions", Language: "English", Tags: "diagram, english-version" }
   ]
 };
 
@@ -2085,6 +2085,7 @@ function applyPaperDisplayState() {
 
   const sheet = $("horizontalAnswerSheet");
   const grid = $("horizontalAnswerGrid");
+  const header = $("answerSheetHeader");
   const btn = $("toggleAnswerSheetBtn");
   if (btn) btn.classList.toggle("active", !!S.showAnswerSheet);
 
@@ -2094,23 +2095,48 @@ function applyPaperDisplayState() {
     return;
   }
 
+  const inst = esc($("pInstitution")?.value || "");
+  const exam = esc($("pExam")?.value || "");
+  const yr = esc($("pExamYear")?.value || "");
+  if (header) {
+    header.innerHTML = `
+      ${inst ? `<h3>${inst}</h3>` : ""}
+      <p>${exam}${yr ? ` — ${yr}` : ""} | উত্তরমালা (Answer Key)</p>
+    `;
+  }
+
   const serialStyle = $("optSerialStyle") ? $("optSerialStyle").value : "bn";
   const mcqs = S.paperQuestions.filter(q => (q.section === "MCQ" || q.type === "MCQ") && Array.isArray(q.options) && q.options.length);
   if (!mcqs.length) {
-    grid.innerHTML = `<div class="has-cell" style="grid-column:1/-1"><span>MCQ উত্তর পাওয়া যায়নি</span></div>`;
+    grid.innerHTML = `<tr><td>কোনো MCQ উত্তর পাওয়া যায়নি</td></tr>`;
     sheet.classList.remove("hidden");
     return;
   }
 
   const optLettersBn = ["ক", "খ", "গ", "ঘ"];
-  grid.innerHTML = mcqs.map((q, idx) => {
-    const qNo = formatSerialNum(idx + 1, serialStyle);
-    const ansIdx = Math.max(0, q.options.findIndex(o => Boolean(o.correct)));
-    const ansBadge = serialStyle === "bn"
-      ? (optLettersBn[ansIdx] || "ক")
-      : (serialStyle === "en_lower" ? String.fromCharCode(97 + ansIdx) : String.fromCharCode(65 + ansIdx));
-    return `<div class="has-cell"><span><b>${qNo}</b></span><span class="has-opt-circle">${ansBadge}</span></div>`;
-  }).join("");
+  const colsPerRow = 5; // প্রতি সারিতে ৫টি কলাম: ১। ক | ২। খ | ৩। গ | ৪। ঘ | ৫। ক
+  let tableRowsHtml = "";
+
+  for (let i = 0; i < mcqs.length; i += colsPerRow) {
+    let rowCells = "";
+    for (let c = 0; c < colsPerRow; c++) {
+      const qIndex = i + c;
+      if (qIndex < mcqs.length) {
+        const q = mcqs[qIndex];
+        const qNo = formatSerialNum(qIndex + 1, serialStyle);
+        const ansIdx = Math.max(0, q.options.findIndex(o => Boolean(o.correct)));
+        const ansBadge = serialStyle === "bn"
+          ? (optLettersBn[ansIdx] || "ক")
+          : (serialStyle === "en_lower" ? String.fromCharCode(97 + ansIdx) : String.fromCharCode(65 + ansIdx));
+        rowCells += `<td><strong>${qNo}।</strong> ${ansBadge}</td>`;
+      } else {
+        rowCells += `<td></td>`;
+      }
+    }
+    tableRowsHtml += `<tr>${rowCells}</tr>`;
+  }
+
+  grid.innerHTML = tableRowsHtml;
   sheet.classList.remove("hidden");
 }
 
@@ -2280,7 +2306,7 @@ async function translateTextFree(text, targetLang = "en") {
 
   const prepared = applyGlossaryBeforeTranslate(protectedStr, targetLang);
   const sl = targetLang === "en" ? "bn" : "en";
-  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${targetLang}&dt=t&q=${encodeURIComponent(prepared)}`;
+  const url = `[https://translate.googleapis.com/translate_a/single?client=gtx&sl=$](https://translate.googleapis.com/translate_a/single?client=gtx&sl=$){sl}&tl=${targetLang}&dt=t&q=${encodeURIComponent(prepared)}`;
   const res = await fetch(url);
   if (!res.ok) throw new Error("অনুবাদ সার্ভারে সংযোগ ব্যর্থ হয়েছে।");
   const data = await res.json();
@@ -2359,7 +2385,7 @@ if ($("downloadDocxBtn")) {
     const wordHtml = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office"
             xmlns:w="urn:schemas-microsoft-com:office:word"
-            xmlns="http://www.w3.org/TR/REC-html40">
+            xmlns="[http://www.w3.org/TR/REC-html40](http://www.w3.org/TR/REC-html40)">
       <head>
         <meta charset="utf-8">
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
