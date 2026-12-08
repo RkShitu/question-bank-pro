@@ -2260,7 +2260,8 @@ window.confirmReplaceCandidate = candId => {
 
 if ($("closeReplaceModal")) $("closeReplaceModal").onclick = () => $("replaceModal").classList.add("hidden");
 
-/* CHEMISTRY-AWARE FREE TRANSLATION (PROTECTING LATEX MATH & GLOSSARY) */
+
+/* CHEMISTRY-AWARE TRANSLATION WITH MULTI-SERVER FALLBACK & LATEX PROTECTION */
 const CHEM_GLOSSARY_BN_TO_EN = [
   ["তড়িৎ বিশ্লেষ্য", "Electrolyte"],
   ["তড়িৎ বিশ্লেষণ", "Electrolysis"],
@@ -2293,27 +2294,79 @@ function applyGlossaryBeforeTranslate(text, targetLang) {
   return out;
 }
 
+function protectMathTokens(text) {
+  const tokens = [];
+  const masked = String(text || "").replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, match => {
+    const idx = tokens.length;
+    tokens.push(match);
+    return `[[MATH_${idx}]]`;
+  });
+  return { masked, tokens };
+}
+
+function restoreMathTokens(text, tokens) {
+  return String(text || "").replace(/\[\[\s*MATH_(\d+)\s*\]\]/gi, (_, idx) => {
+    const i = Number(idx);
+    return Number.isInteger(i) && tokens[i] !== undefined ? tokens[i] : "";
+  });
+}
+
+async function fetchGoogleTranslateFree(preparedText, sl, tl) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&q=${encodeURIComponent(preparedText)}`;
+  const res = await fetch(url, { method: "GET" });
+  if (!res.ok) throw new Error(`Google GTX HTTP ${res.status}`);
+  const data = await res.json();
+  const out = Array.isArray(data?.[0]) ? data[0].map(item => item?.[0] || "").join("") : "";
+  if (!out.trim()) throw new Error("Empty Google GTX response");
+  return out;
+}
+
+async function fetchMyMemoryTranslate(preparedText, sl, tl) {
+  const langPair = `${sl === "bn" ? "bn-BD" : "en-GB"}|${tl === "en" ? "en-GB" : "bn-BD"}`;
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(preparedText)}&langpair=${encodeURIComponent(langPair)}`;
+  const res = await fetch(url, { method: "GET" });
+  if (!res.ok) throw new Error(`MyMemory HTTP ${res.status}`);
+  const data = await res.json();
+  const out = data?.responseData?.translatedText || "";
+  if (!out.trim() || /MYMEMORY WARNING/i.test(out)) {
+    throw new Error("MyMemory quota/empty response");
+  }
+  return out;
+}
+
+async function fetchAppsScriptTranslate(preparedText, sl, tl) {
+  if (!S.api) throw new Error("Apps Script URL not configured");
+  const res = await api("translateText", { text: preparedText, sourceLang: sl, targetLang: tl }, { showLoader: false, timeoutMs: 25000 });
+  const out = res?.translatedText || res?.text || res?.data?.translatedText || "";
+  if (!String(out).trim()) throw new Error("Apps Script returned empty translation");
+  return String(out);
+}
+
 async function translateTextFree(text, targetLang = "en") {
   const clean = String(text || "").trim();
   if (!clean) return clean;
 
-  const mathTokens = [];
-  const protectedStr = clean.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, match => {
-    const idx = mathTokens.length;
-    mathTokens.push(match);
-    return `[[MATH_${idx}]]`;
-  });
-
-  const prepared = applyGlossaryBeforeTranslate(protectedStr, targetLang);
+  const { masked, tokens } = protectMathTokens(clean);
+  const prepared = applyGlossaryBeforeTranslate(masked, targetLang);
   const sl = targetLang === "en" ? "bn" : "en";
-  const url = `[https://translate.googleapis.com/translate_a/single?client=gtx&sl=$](https://translate.googleapis.com/translate_a/single?client=gtx&sl=$){sl}&tl=${targetLang}&dt=t&q=${encodeURIComponent(prepared)}`;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("অনুবাদ সার্ভারে সংযোগ ব্যর্থ হয়েছে।");
-  const data = await res.json();
-  let translated = (data[0] || []).map(item => item[0]).join("");
 
-  translated = translated.replace(/\[\[\s*MATH_(\d+)\s*\]\]/gi, (_, idx) => mathTokens[Number(idx)] || "");
-  return translated;
+  const providers = [
+    () => fetchGoogleTranslateFree(prepared, sl, targetLang),
+    () => fetchMyMemoryTranslate(prepared, sl, targetLang),
+    () => fetchAppsScriptTranslate(prepared, sl, targetLang)
+  ];
+
+  let lastError = null;
+  for (const runProvider of providers) {
+    try {
+      const rawTranslated = await runProvider();
+      return restoreMathTokens(rawTranslated, tokens).trim();
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw new Error(`সব অনুবাদ সার্ভার ব্যর্থ হয়েছে (${lastError?.message || "Network error"})।`);
 }
 
 window.translateSinglePaperQ = async idx => {
